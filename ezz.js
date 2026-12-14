@@ -35,7 +35,7 @@
     if (path === '/' || path === '') return 'home';
     return 'other';
   }
-  var page = 'other', productName = null;
+  var page = 'other', productName = null, productId = null, categoryId = null;
   function greeting() { var h = new Date().getHours(); return h < 12 ? 'صباح الخير' : h < 17 ? 'يا هلا والله' : 'مساء الخير'; }
   function fill(s, extra) {
     if (!s) return '';
@@ -231,7 +231,14 @@
   function openMenu() { track('open'); var m = Object.assign({}, T.menuTitle, { menu: true, ms: 0 }); say(m); }
   function offers(p) {
     var now = new Date().toISOString().slice(0, 10);
-    return (C.offers || []).filter(function (o) { return (o.pages.indexOf(p) > -1 || o.pages.indexOf('any') > -1) && o.start <= now && now <= o.end; });
+    var norm = function (x) { return String(x).replace(/-/g, '').toLowerCase(); };
+    return (C.offers || []).filter(function (o) {
+      if (!((o.pages || []).indexOf(p) > -1 || (o.pages || []).indexOf('any') > -1) || !(o.start <= now && now <= o.end)) return false;
+      // optional targeting: only on these products / categories
+      if (p === 'product' && o.onlyProducts && o.onlyProducts.length) return !!productId && o.onlyProducts.map(norm).indexOf(norm(productId)) > -1;
+      if (p === 'category' && o.onlyCategories && o.onlyCategories.length) return o.onlyCategories.map(String).indexOf(categoryId) > -1;
+      return true;
+    });
   }
   function showOffers() {
     var all = (C.offers || []).filter(function (o) { var n = new Date().toISOString().slice(0, 10); return o.start <= n && n <= o.end; });
@@ -256,14 +263,24 @@
   }
   function runPage() {
     page = detectPage();
-    if (page === 'product') { var h = document.querySelector('h1'); productName = h ? h.textContent.trim() : null; }
+    if (page === 'product') {
+      var h = document.querySelector('h1'); productName = h ? h.textContent.trim() : null;
+      var mt = document.querySelector('meta[property="product:retailer_item_id"]'); productId = mt ? mt.getAttribute('content') : null;
+    }
+    var cm = /^\/categories\/(\d+)/.exec(path); categoryId = cm ? cm[1] : null;
     var visits = get(LS, 'visits', 0); if (!get(SS, 'counted', false)) { visits++; set(LS, 'visits', visits); set(SS, 'counted', true); }
     var greeted = get(SS, 'greeted', false);
     if (page === 'notfound') return later(500, function () { say(Object.assign({ id: '404', ms: 0 }, T.notfound), true); });
     if (!greeted && page !== 'cart') later(1000, function () { if (say(Object.assign({ id: 'hello' }, visits > 1 ? T.helloBack : T.helloNew), true)) set(SS, 'greeted', true); });
-    if (page === 'product') later(greeted ? 1500 : 13000, function () { say(Object.assign({ id: 'p:' + path }, T.product), true); });
+    var targeted = offers(page).some(function (o) { return o.onlyProducts && o.onlyProducts.length; });
+    if (page === 'product') later(targeted ? 22000 : (greeted ? 1500 : 13000), function () { say(Object.assign({ id: 'p:' + path }, T.product), true); });
     if (page === 'cart') later(900, function () { cartMsg(true); });
-    offers(page).forEach(function (o, i) { later(14000 + i * 14000, function () { say(Object.assign({ ms: 10000 }, o), true); }); });
+    offers(page).forEach(function (o, i) {
+      var m = Object.assign({ ms: 10000 }, o);
+      if (page === 'product' && o.productText) { m.text = o.productText; m.sub = o.productSub || o.sub; }
+      var d = o.delay != null ? Math.max(o.delay * 1000, greeted ? 0 : 10500) + i * 12000 : 14000 + i * 14000;
+      later(d, function () { say(m, true); });
+    });
   }
 
   /* ---------- generic triggers ---------- */
