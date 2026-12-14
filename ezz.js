@@ -271,10 +271,15 @@
       if (sideCart()) sawCart = true;
       if (overlayOpen()) return setTimeout(flushAdd, 700);
       pendingAdd = 0;
-      if (sawCart) return; // Ezz already spoke inside the cart
       cart().then(function (c) {
         var goal = C.freeShippingAt || 250, left = goal - c.total;
-        say(Object.assign({ progress: { now: Math.min(c.total, goal), goal: goal, note: c.total.toFixed(2) + ' من ' + goal + ' ريال' } }, left > 0 ? T.addedToCart : T.addedFree), false, { left: left });
+        // if Ezz already greeted inside the side cart, after it closes he only brings the free-shipping reminder
+        var m = sawCart ? (left > 0 ? T.afterCartLeft : T.afterCartFree) : (left > 0 ? T.addedToCart : T.addedFree);
+        if (!m) m = left > 0 ? T.addedToCart : T.addedFree;
+        if (!m) return;
+        setTimeout(function () {
+          say(Object.assign({ progress: { now: Math.min(c.total, goal), goal: goal, note: c.total.toFixed(2) + ' من ' + goal + ' ريال' } }, m), false, { left: left });
+        }, sawCart ? 700 : 0);
       });
     }
     // idle 25s
