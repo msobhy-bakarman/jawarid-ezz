@@ -57,7 +57,7 @@
 
   /* ---------- styles ---------- */
   var css = '' +
-    '.ezz-root{--ezz-w:118px;--ezz-ink:#2B1A12;--ezz-brand:#7B4A2D;--ezz-soft:#FFF4DC;--ezz-line:#E8D3B0;--ezz-bar:#C68B59;--ezz-ok:#4FA36B;position:fixed;left:10px;bottom:78px;z-index:90;transition:opacity .25s,transform .35s cubic-bezier(.3,.7,.3,1);font-family:inherit;direction:rtl;color:var(--ezz-ink)}' +
+    '.ezz-root{--ezz-w:118px;--ezz-ink:#2B1A12;--ezz-brand:#7B4A2D;--ezz-soft:#FFF4DC;--ezz-line:#E8D3B0;--ezz-bar:#C68B59;--ezz-ok:#4FA36B;position:fixed;left:10px;bottom:78px;z-index:998;transform:translateZ(0);transition:opacity .25s,transform .35s cubic-bezier(.3,.7,.3,1);font-family:inherit;direction:rtl;color:var(--ezz-ink)}' +
     '@media(max-width:767px){.ezz-root{--ezz-w:var(--ezz-wm,78px)!important;left:2px;bottom:86px}}' +
     '.ezz-body{position:relative;width:var(--ezz-w);aspect-ratio:280/398;cursor:pointer;opacity:0;transform:translateY(18px);transition:opacity .6s,transform .6s cubic-bezier(.3,.7,.3,1);outline:none;-webkit-tap-highlight-color:transparent}' +
     '.ezz-root.in .ezz-body{opacity:1;transform:none}' +
@@ -158,12 +158,7 @@
   }
   // attach Ezz inside the theme's page wrapper (.mm-page) so the theme's popups, cart and search
   // (which live inside it with z-index 999+) always cover him; fall back to <body>
-  function mountRoot() {
-    var host = document.querySelector('.mm-page');
-    if (host && getComputedStyle(host).transform !== 'none') host = null;
-    host = host || document.body;
-    if (root.parentNode !== host) host.appendChild(root);
-  }
+  function mountRoot() { if (root.parentNode !== document.body) document.body.appendChild(root); }
   function pose(p) {
     if (POSES.indexOf(p) < 0) p = 'hips';
     if (p === cur) { if (p === 'wave') wave(); return; }
@@ -372,7 +367,7 @@
         if (o && sideCart()) renderCartStrip(false);
       }, 120);
     }
-    var mo = new MutationObserver(check), opts = { attributes: true, attributeFilter: ['class', 'style'] };
+    var mo = new MutationObserver(function () { if (overlayHint()) { root.classList.add('away'); close(); } check(); }), opts = { attributes: true, attributeFilter: ['class', 'style'] };
     mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
     function hook() {
       [].forEach.call(document.querySelectorAll('.offcanvas, .modal, .popup-sec, .mm-menu, .search-modal'), function (el) {
