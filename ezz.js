@@ -142,7 +142,7 @@
     Object.keys(map).forEach(function (k) { if (th[k]) root.style.setProperty(map[k], th[k]); });
     if (C.size && C.size.desktop) root.style.setProperty('--ezz-w', C.size.desktop + 'px');
     if (C.size && C.size.mobile) root.style.setProperty('--ezz-wm', C.size.mobile + 'px');
-    document.body.appendChild(root);
+    mountRoot();
     body = root.querySelector('.ezz-body'); card = root.querySelector('.ezz-card');
     body.addEventListener('click', openMenu);
     body.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openMenu(); } });
@@ -155,6 +155,14 @@
     }, { passive: true });
     if (Date.now() < get(LS, 'snooze', 0)) root.classList.add('min');
     setTimeout(function () { root.classList.add('in'); }, 400);
+  }
+  // attach Ezz inside the theme's page wrapper (.mm-page) so the theme's popups, cart and search
+  // (which live inside it with z-index 999+) always cover him; fall back to <body>
+  function mountRoot() {
+    var host = document.querySelector('.mm-page');
+    if (host && getComputedStyle(host).transform !== 'none') host = null;
+    host = host || document.body;
+    if (root.parentNode !== host) host.appendChild(root);
   }
   function pose(p) {
     if (POSES.indexOf(p) < 0) p = 'hips';
@@ -337,7 +345,7 @@
   }
   function overlayOpen() {
     if (/modal-open|mm-wrapper--opened|open-search|search-open|menu-open|cart-open|no-scroll/.test(document.body.className)) return true;
-    var o = document.querySelectorAll('.offcanvas.show, .offcanvas.showing, .modal.show, .mm-menu--opened, .popup-sec.active, .popup-sec.active [class*=popup-box], [aria-modal=true].show, [aria-modal=true].active, [class*=quick-view__dialog]');
+    var o = document.querySelectorAll('.offcanvas.show, .offcanvas.showing, .modal.show, .mm-menu--opened, .popup-sec, .popup-sec [class*=popup-box], .search-modal, [aria-modal=true].show, [aria-modal=true].active, [class*=quick-view__dialog]');
     for (var i = 0; i < o.length; i++) if (shown(o[i])) return true;
     return false;
   }
@@ -347,7 +355,10 @@
   function overlayHint() {
     var b = document.body.className;
     if (/modal-open|mm-wrapper--opened|open-search|search-open|menu-open|cart-open|no-scroll/.test(b)) return true;
-    return !!document.querySelector('.offcanvas.show, .offcanvas.showing, .modal.show, .popup-sec.active, .mm-menu--opened, [aria-modal=true].show, [aria-modal=true].active');
+    if (document.querySelector('.offcanvas.show, .offcanvas.showing, .modal.show, .popup-sec.active, .popup-sec.show, .mm-menu--opened, [aria-modal=true].show, [aria-modal=true].active')) return true;
+    var p = document.querySelectorAll('.popup-sec, .search-modal');
+    for (var i = 0; i < p.length; i++) { var cs = getComputedStyle(p[i]); if (cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0.05 && p[i].offsetWidth > 0) return true; }
+    return false;
   }
   function watchOverlays() {
     var t, was = false;
@@ -361,10 +372,10 @@
         if (o && sideCart()) renderCartStrip(false);
       }, 120);
     }
-    var mo = new MutationObserver(check), opts = { attributes: true, attributeFilter: ['class'] };
-    mo.observe(document.body, opts);
+    var mo = new MutationObserver(check), opts = { attributes: true, attributeFilter: ['class', 'style'] };
+    mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
     function hook() {
-      [].forEach.call(document.querySelectorAll('.offcanvas, .modal, .popup-sec, .mm-menu'), function (el) {
+      [].forEach.call(document.querySelectorAll('.offcanvas, .modal, .popup-sec, .mm-menu, .search-modal'), function (el) {
         if (!el.__ezzW) { el.__ezzW = true; mo.observe(el, opts); }
       });
     }
@@ -378,7 +389,7 @@
     }, { passive: true });
     check();
   }
-  function start() { build(); place(); setTimeout(place, 1500); var rz; addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(place, 250); }); watchOverlays(); runPage(); hooks(); }
+  function start() { build(); setTimeout(mountRoot, 1500); setTimeout(mountRoot, 5000); place(); setTimeout(place, 1500); var rz; addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(place, 250); }); watchOverlays(); runPage(); hooks(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   window.Ezz = { say: say, track: track, reset: function () { ['visits', 'snooze'].forEach(function (k) { LS.removeItem('ezz_' + k); }); ['auto', 'last', 'seen', 'greeted', 'counted'].forEach(function (k) { SS.removeItem('ezz_' + k); }); } };
 })();
