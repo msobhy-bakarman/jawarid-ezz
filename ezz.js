@@ -57,10 +57,11 @@
 
   /* ---------- styles ---------- */
   var css = '' +
-    '.ezz-root{--ezz-w:118px;--ezz-ink:#2B1A12;--ezz-brand:#7B4A2D;--ezz-soft:#FFF4DC;--ezz-line:#E8D3B0;--ezz-bar:#C68B59;--ezz-ok:#4FA36B;position:fixed;left:10px;bottom:78px;z-index:9990;font-family:inherit;direction:rtl;color:var(--ezz-ink)}' +
+    '.ezz-root{--ezz-w:118px;--ezz-ink:#2B1A12;--ezz-brand:#7B4A2D;--ezz-soft:#FFF4DC;--ezz-line:#E8D3B0;--ezz-bar:#C68B59;--ezz-ok:#4FA36B;position:fixed;left:10px;bottom:78px;z-index:1035;transition:opacity .25s,transform .35s cubic-bezier(.3,.7,.3,1);font-family:inherit;direction:rtl;color:var(--ezz-ink)}' +
     '@media(max-width:767px){.ezz-root{--ezz-w:var(--ezz-wm,78px)!important;left:2px;bottom:86px}}' +
     '.ezz-body{position:relative;width:var(--ezz-w);aspect-ratio:280/398;cursor:pointer;opacity:0;transform:translateY(18px);transition:opacity .6s,transform .6s cubic-bezier(.3,.7,.3,1);outline:none;-webkit-tap-highlight-color:transparent}' +
     '.ezz-root.in .ezz-body{opacity:1;transform:none}' +
+    '.ezz-root.away{opacity:0;transform:translateX(-120%);pointer-events:none}' +
     '.ezz-body:focus-visible{outline:3px solid var(--ezz-ok);outline-offset:4px;border-radius:12px}' +
     '.ezz-lean,.ezz-act,.ezz-breath,.ezz-pose{position:absolute;inset:0}' +
     '.ezz-lean,.ezz-act,.ezz-breath{transform-origin:50% 98%}.ezz-lean{transition:transform .9s cubic-bezier(.3,.7,.3,1)}' +
@@ -163,6 +164,7 @@
     if (!m || !root) return false;
     if (root.classList.contains('min')) { if (auto) root.classList.add('has-badge'); return false; }
     if (auto) {
+      if (overlayOpen()) return false;
       if (m.id && seen.indexOf(m.id) > -1) return false;
       var sessAuto = get(SS, 'auto', 0), last = get(SS, 'last', 0);
       if (pageAuto >= MAXP || sessAuto >= MAXS || Date.now() - last < GAP) return false;
@@ -244,24 +246,27 @@
 
   /* ---------- generic triggers ---------- */
   function hooks() {
-    // add to cart: wrap Zid's own cart API (no theme edits needed)
+    // add to cart: Zid calls window.zidAddCartEventTracking on every add (zid.cart itself can't be wrapped)
+    var pendingAdd = 0;
+    function onAdd() { track('add_to_cart_seen'); pendingAdd = Date.now(); setTimeout(flushAdd, 900); }
     try {
-      if (window.zid && zid.cart && zid.cart.addProduct && !zid.cart.addProduct.__ezz) {
-        var orig = zid.cart.addProduct;
-        zid.cart.addProduct = function () {
-          var r = orig.apply(this, arguments);
-          Promise.resolve(r).then(function () { setTimeout(function () {
-            cart().then(function (c) {
-              var goal = C.freeShippingAt || 250, left = goal - c.total;
-              track('add_to_cart_seen');
-              say(Object.assign({ progress: { now: Math.min(c.total, goal), goal: goal, note: c.total.toFixed(2) + ' من ' + goal + ' ريال' } }, left > 0 ? T.addedToCart : T.addedFree), false, { left: left });
-            });
-          }, 600); }).catch(function () { });
-          return r;
-        };
-        zid.cart.addProduct.__ezz = true;
+      var origTrack = window.zidAddCartEventTracking;
+      if (typeof origTrack === 'function' && !origTrack.__ezz) {
+        window.zidAddCartEventTracking = function () { try { onAdd(); } catch (e) { } return origTrack.apply(this, arguments); };
+        window.zidAddCartEventTracking.__ezz = true;
       }
     } catch (e) { }
+    // the add-to-cart message waits until the side cart / popups are closed, then shows (max 60s later)
+    function flushAdd() {
+      if (!pendingAdd) return;
+      if (Date.now() - pendingAdd > 60000) { pendingAdd = 0; return; }
+      if (overlayOpen()) return setTimeout(flushAdd, 700);
+      pendingAdd = 0;
+      cart().then(function (c) {
+        var goal = C.freeShippingAt || 250, left = goal - c.total;
+        say(Object.assign({ progress: { now: Math.min(c.total, goal), goal: goal, note: c.total.toFixed(2) + ' من ' + goal + ' ريال' } }, left > 0 ? T.addedToCart : T.addedFree), false, { left: left });
+      });
+    }
     // idle 25s
     var lastAct = Date.now(), idled = false;
     ['mousemove', 'scroll', 'touchstart', 'keydown'].forEach(function (ev) { addEventListener(ev, function () { lastAct = Date.now(); }, { passive: true }); });
@@ -277,7 +282,19 @@
     if (lb && lb.offsetParent) { var r = lb.getBoundingClientRect(); if (r.left < 220 && r.width) base = Math.max(base, innerHeight - r.top + 6); }
     root.style.bottom = base + 'px';
   }
-  function start() { build(); place(); setTimeout(place, 1500); addEventListener('resize', place); runPage(); hooks(); }
+  function overlayOpen() {
+    var b = document.body;
+    if (b.classList.contains('modal-open') || /mm-wrapper--opened/.test(b.className)) return true;
+    var o = document.querySelectorAll('.offcanvas.show, .offcanvas.showing, .modal.show, .mm-menu--opened, [role=dialog][aria-modal=true]');
+    for (var i = 0; i < o.length; i++) { if (o[i].offsetParent !== null || getComputedStyle(o[i]).position === 'fixed') { if (!root.contains(o[i])) return true; } }
+    return false;
+  }
+  function watchOverlays() {
+    var t; function check() { clearTimeout(t); t = setTimeout(function () { var o = overlayOpen(); root.classList.toggle('away', o); if (o) close(); }, 60); }
+    new MutationObserver(check).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class', 'aria-modal'] });
+    check();
+  }
+  function start() { build(); place(); setTimeout(place, 1500); addEventListener('resize', place); watchOverlays(); runPage(); hooks(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   window.Ezz = { say: say, track: track, reset: function () { ['visits', 'snooze'].forEach(function (k) { LS.removeItem('ezz_' + k); }); ['auto', 'last', 'seen', 'greeted', 'counted'].forEach(function (k) { SS.removeItem('ezz_' + k); }); } };
 })();
