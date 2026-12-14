@@ -371,7 +371,7 @@
   function hooks() {
     // add to cart: Zid calls window.zidAddCartEventTracking on every add (zid.cart itself can't be wrapped)
     var pendingAdd = 0;
-    function onAdd() { track('add_to_cart_seen'); justAdded = pendingAdd = Date.now(); sawCart = false; setTimeout(function () { renderCartStrip(true); }, 1200); setTimeout(function () { renderCartStrip(true); }, 2500); setTimeout(flushAdd, 900); }
+    function onAdd() { if (window.__ezzCheck) window.__ezzCheck(); track('add_to_cart_seen'); justAdded = pendingAdd = Date.now(); sawCart = false; setTimeout(function () { renderCartStrip(true); }, 1200); setTimeout(function () { renderCartStrip(true); }, 2500); setTimeout(flushAdd, 900); }
     var sawCart = false;
     try {
       var origTrack = window.zidAddCartEventTracking;
@@ -415,7 +415,7 @@
   }
   /* ---------- Ezz inside the side cart ---------- */
   var justAdded = 0;
-  function sideCart() { var sc = document.querySelector('.block-side-cart'); return sc && shown(sc) ? sc : null; }
+  function sideCart() { var sc = document.querySelector('.block-side-cart.show'); return sc && surfaceVisible(sc) ? sc : null; }
   function renderCartStrip(force) {
     var sc = sideCart(); if (!sc) return;
     var body = sc.querySelector('.offcanvas-body') || sc;
@@ -449,52 +449,38 @@
     var t = document.elementFromPoint(x, y);
     return !!t && (t === el || el.contains(t));
   }
+  // Is a real overlay on screen? Looks only at the actual surfaces (cart drawer, popup box, popup backdrop,
+  // search, menu, modal), never at the offer's collapsed side tab. Cheap, and only runs on demand / every 0.8s.
+  var OVER = '.block-side-cart.show, .offcanvas.show, .modal.show, .mm-menu--opened, .popup-sec .popup-box, .popup-sec .overlay-popup, .search-modal, [class*=quick-view__dialog]';
+  function surfaceVisible(el) {
+    if (!el || root.contains(el) || !el.offsetWidth || !el.offsetHeight) return false;
+    var r = el.getBoundingClientRect();
+    return r.width > 60 && r.height > 60 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth;
+  }
   function overlayOpen() {
-    if (/modal-open|mm-wrapper--opened|open-search|search-open|menu-open|cart-open|no-scroll/.test(document.body.className)) return true;
-    var o = document.querySelectorAll('.offcanvas.show, .offcanvas.showing, .modal.show, .mm-menu--opened, .popup-sec, .popup-sec [class*=popup-box], .search-modal, [aria-modal=true].show, [aria-modal=true].active, [class*=quick-view__dialog]');
-    for (var i = 0; i < o.length; i++) if (shown(o[i])) return true;
+    if (/modal-open|mm-wrapper--opened|open-search|search-open/.test(document.body.className)) return true;
+    var o = document.querySelectorAll(OVER);
+    for (var i = 0; i < o.length; i++) if (surfaceVisible(o[i])) return true;
     return false;
   }
-  // light watcher: only the body class and a few known overlay elements, never the whole page,
-  // and never while the visitor is scrolling (that was what made phones stutter)
-  var scrollingT = 0, lastScroll = 0;
-  function overlayHint() {
-    var b = document.body.className;
-    if (/modal-open|mm-wrapper--opened|open-search|search-open|menu-open|cart-open|no-scroll/.test(b)) return true;
-    if (document.querySelector('.offcanvas.show, .offcanvas.showing, .modal.show, .popup-sec.active, .popup-sec.show, .popup-sec.is-open, .offer-modal.is-open, [class*=modal].is-open, .mm-menu--opened, [aria-modal=true].show, [aria-modal=true].active')) return true;
-    var p = document.querySelectorAll('.popup-sec, .search-modal');
-    for (var i = 0; i < p.length; i++) { var cs = getComputedStyle(p[i]); if (cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0.05 && p[i].offsetWidth > 0) return true; }
-    return false;
-  }
+  function overlayHint() { return overlayOpen(); }
+  var lastScroll = 0;
   function watchOverlays() {
-    var t, was = false;
+    // No MutationObserver and no scroll listener (those ran during the visitor's swipe and made phones stutter).
     function check() {
-      clearTimeout(t);
-      t = setTimeout(function () {
-        if (Date.now() - lastScroll < 250) return check();
-        var o = overlayHint() && overlayOpen();
-        if (o !== was || o) { root.classList.toggle('away', o); if (o) close(); }
-        was = o;
-        if (o && sideCart()) renderCartStrip(false);
-      }, 120);
+      var o = overlayOpen();
+      root.classList.toggle('away', o);   // always follow the real state, so Ezz can never stay hidden by mistake
+      if (o) close();
+      if (o && sideCart()) renderCartStrip(false);
     }
-    var mo = new MutationObserver(function () { if (overlayHint()) { root.classList.add('away'); close(); } check(); }), opts = { attributes: true, attributeFilter: ['class', 'style'] };
-    mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
-    function hook() {
-      [].forEach.call(document.querySelectorAll('.offcanvas, .modal, .popup-sec, .mm-menu, .search-modal'), function (el) {
-        if (!el.__ezzW) { el.__ezzW = true; mo.observe(el, opts); }
-      });
-    }
-    hook(); setTimeout(hook, 3000); setTimeout(hook, 8000);
-    document.addEventListener('click', function () { setTimeout(check, 400); setTimeout(check, 1500); }, true);
-    setInterval(function () { if (document.visibilityState === 'visible' && Date.now() - lastScroll > 1000) check(); }, 3000);
-    if (!LITE) addEventListener('scroll', function () {
-      lastScroll = Date.now();
-      if (!root.classList.contains('scrolling')) root.classList.add('scrolling');
-      clearTimeout(scrollingT); scrollingT = setTimeout(function () { root.classList.remove('scrolling'); }, 200);
-    }, { passive: true });
+    var tt = [];
+    function soon() { tt.forEach(clearTimeout); tt = [120, 450, 1200, 2600].map(function (d) { return setTimeout(check, d); }); }
+    document.addEventListener('click', soon, true);
+    setInterval(function () { if (document.visibilityState === 'visible') check(); }, 800);
+    window.__ezzCheck = soon;
     check();
   }
+
   /* ---------- ?ezz=debug: on-screen state + scroll smoothness, for testing on a real phone ---------- */
   function debugPanel() {
     var d = document.createElement('div');
@@ -506,7 +492,7 @@
     setInterval(function () {
       var r = root, reason = [];
       if (r.classList.contains('min')) reason.push('MINIMIZED(snooze)');
-      if (r.classList.contains('away')) reason.push('AWAY:' + (overlayHint() ? 'hint' : '-') + '/' + (overlayOpen() ? 'open' : '-'));
+      if (r.classList.contains('away')) reason.push('AWAY:' + (overlayOpen() ? 'overlay' : 'STUCK'));
       var fps = frames.length ? Math.round(1000 / (frames.reduce(function (a, b) { return a + b; }, 0) / frames.length)) : '-';
       var sc = document.querySelector('script[src*="jawarid-ezz@"]'), ver = sc ? sc.src.split('@')[1].split('/')[0] : 'local';
       d.innerHTML = 'ezz ' + ver + ' | page:' + page + (LITE ? ' lite' : '') +
