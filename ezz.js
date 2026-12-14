@@ -65,11 +65,12 @@
     '.ezz-body:focus-visible{outline:3px solid var(--ezz-ok);outline-offset:4px;border-radius:12px}' +
     '.ezz-lean,.ezz-act,.ezz-breath,.ezz-pose{position:absolute;inset:0}' +
     '.ezz-lean,.ezz-act,.ezz-breath{transform-origin:50% 98%}.ezz-lean{transition:transform .9s cubic-bezier(.3,.7,.3,1)}' +
-    '.ezz-breath{animation:ezzB 4.4s ease-in-out infinite}' +
+    '.ezz-breath{animation:ezzB 4.4s ease-in-out infinite;will-change:transform}' +
+    '.ezz-root{contain:layout style}.ezz-root.scrolling *{animation-play-state:paused!important}' +
     '.ezz-pose{opacity:0;transition:opacity .15s linear;pointer-events:none}.ezz-pose.on{opacity:1}' +
     '.ezz-pose img{position:absolute;inset:0;width:100%;height:100%;user-select:none;-webkit-user-drag:none;margin:0;max-width:none}' +
     '.ezz-arm{transform-origin:67.2% 40.1%}.ezz-root.waving .ezz-arm{animation:ezzW 2s ease-in-out 1}' +
-    '.ezz-shadow{position:absolute;bottom:.5%;left:30%;width:40%;height:2.8%;border-radius:50%;background:rgba(0,0,0,.18);filter:blur(2px)}' +
+    '.ezz-shadow{position:absolute;bottom:.5%;left:28%;width:44%;height:3%;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.2),rgba(0,0,0,0))}' +
     '.ezz-root.pop .ezz-act{animation:ezzP .5s cubic-bezier(.3,.6,.3,1)}' +
     '.ezz-root[data-p=think]:not(.pop) .ezz-act{animation:ezzT 3s ease-in-out infinite alternate}' +
     '.ezz-root[data-p=write]:not(.pop) .ezz-act{animation:ezzS .45s ease-in-out infinite alternate}' +
@@ -172,7 +173,7 @@
     if (!m || !root) return false;
     if (root.classList.contains('min')) { if (auto) root.classList.add('has-badge'); return false; }
     if (auto) {
-      if (overlayOpen()) return false;
+      if (overlayHint() && overlayOpen()) return false;
       if (m.id && seen.indexOf(m.id) > -1) return false;
       var sessAuto = get(SS, 'auto', 0), last = get(SS, 'last', 0);
       if (pageAuto >= MAXP || sessAuto >= MAXS || Date.now() - last < GAP) return false;
@@ -270,7 +271,7 @@
       if (!pendingAdd) return;
       if (Date.now() - pendingAdd > 60000) { pendingAdd = 0; return; }
       if (sideCart()) sawCart = true;
-      if (overlayOpen()) return setTimeout(flushAdd, 700);
+      if (overlayHint() && overlayOpen()) return setTimeout(flushAdd, 700);
       pendingAdd = 0;
       cart().then(function (c) {
         var goal = C.freeShippingAt || 250, left = goal - c.total;
@@ -336,17 +337,48 @@
   }
   function overlayOpen() {
     if (/mm-wrapper--opened/.test(document.body.className)) return true;
-    var o = document.querySelectorAll('.offcanvas, .modal, .mm-menu, [role=dialog], [aria-modal=true], [class*=popup], [class*=quick-view__dialog]');
+    var o = document.querySelectorAll('.offcanvas.show, .offcanvas.showing, .modal.show, .mm-menu--opened, .popup-sec.active, .popup-sec.active [class*=popup-box], [aria-modal=true].show, [aria-modal=true].active, [class*=quick-view__dialog]');
     for (var i = 0; i < o.length; i++) if (shown(o[i])) return true;
     return false;
   }
+  // light watcher: only the body class and a few known overlay elements, never the whole page,
+  // and never while the visitor is scrolling (that was what made phones stutter)
+  var scrollingT = 0, lastScroll = 0;
+  function overlayHint() {
+    var b = document.body.className;
+    if (/modal-open|mm-wrapper--opened/.test(b)) return true;
+    return !!document.querySelector('.offcanvas.show, .offcanvas.showing, .modal.show, .popup-sec.active, .mm-menu--opened, [aria-modal=true].show, [aria-modal=true].active');
+  }
   function watchOverlays() {
-    var t; function check() { clearTimeout(t); t = setTimeout(function () { var o = overlayOpen(); root.classList.toggle('away', o); if (o) close(); if (sideCart()) renderCartStrip(false); }, 60); }
-    new MutationObserver(check).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class', 'aria-modal'] });
-    setInterval(check, 1500);
+    var t, was = false;
+    function check() {
+      clearTimeout(t);
+      t = setTimeout(function () {
+        if (Date.now() - lastScroll < 250) return check();
+        var o = overlayHint() && overlayOpen();
+        if (o !== was || o) { root.classList.toggle('away', o); if (o) close(); }
+        was = o;
+        if (o && sideCart()) renderCartStrip(false);
+      }, 120);
+    }
+    var mo = new MutationObserver(check), opts = { attributes: true, attributeFilter: ['class'] };
+    mo.observe(document.body, opts);
+    function hook() {
+      [].forEach.call(document.querySelectorAll('.offcanvas, .modal, .popup-sec, .mm-menu'), function (el) {
+        if (!el.__ezzW) { el.__ezzW = true; mo.observe(el, opts); }
+      });
+    }
+    hook(); setTimeout(hook, 3000); setTimeout(hook, 8000);
+    document.addEventListener('click', function () { setTimeout(check, 400); setTimeout(check, 1500); }, true);
+    setInterval(function () { if (document.visibilityState === 'visible' && Date.now() - lastScroll > 1000) check(); }, 3000);
+    addEventListener('scroll', function () {
+      lastScroll = Date.now();
+      if (!root.classList.contains('scrolling')) root.classList.add('scrolling');
+      clearTimeout(scrollingT); scrollingT = setTimeout(function () { root.classList.remove('scrolling'); }, 200);
+    }, { passive: true });
     check();
   }
-  function start() { build(); place(); setTimeout(place, 1500); addEventListener('resize', place); watchOverlays(); runPage(); hooks(); }
+  function start() { build(); place(); setTimeout(place, 1500); var rz; addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(place, 250); }); watchOverlays(); runPage(); hooks(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   window.Ezz = { say: say, track: track, reset: function () { ['visits', 'snooze'].forEach(function (k) { LS.removeItem('ezz_' + k); }); ['auto', 'last', 'seen', 'greeted', 'counted'].forEach(function (k) { SS.removeItem('ezz_' + k); }); } };
 })();
