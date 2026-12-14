@@ -224,8 +224,8 @@
     if (auto) {
       if (overlayHint() && overlayOpen()) return false;
       if (m.id && seen.indexOf(m.id) > -1) return false;
-      var sessAuto = get(SS, 'auto', 0), last = get(SS, 'last', 0);
-      if (pageAuto >= MAXP || sessAuto >= MAXS) return false;
+      var sessAuto = get(SS, 'auto', 0), lo = get(SS, 'last', 0), last = (lo && lo.p === path) ? lo.t : 0; // gap only within the same page
+      if (pageAuto >= MAXP || (!m.essential && sessAuto >= MAXS)) return false;
       if (Date.now() - last < GAP) {
         // too soon after the previous message (often from the previous page): try once more when the gap is over
         if (!m.__retry) { var mm = Object.assign({}, m, { __retry: true }); setTimeout(function () { say(mm, true, extra); }, GAP - (Date.now() - last) + 400); }
@@ -234,7 +234,7 @@
       set(SS, 'auto', sessAuto + 1); pageAuto++;
       if (m.id) { seen.push(m.id); set(SS, 'seen', seen); }
     }
-    set(SS, 'last', Date.now());
+    set(SS, 'last', { t: Date.now(), p: path });
     stopSlides();
     pose(m.pose);
     var ctas = ctasHtml(m);
@@ -341,16 +341,27 @@
     var visits = get(LS, 'visits', 0); if (!get(SS, 'counted', false)) { visits++; set(LS, 'visits', visits); set(SS, 'counted', true); }
     var greeted = get(SS, 'greeted', false);
     if (page === 'notfound') return later(500, function () { say(Object.assign({ id: '404', ms: 0 }, T.notfound), true); });
-    if (!greeted && page !== 'cart') later(1000, function () { if (say(Object.assign({ id: 'hello' }, visits > 1 ? T.helloBack : T.helloNew), true)) set(SS, 'greeted', true); });
-    var targeted = offers(page).some(function (o) { return o.onlyProducts && o.onlyProducts.length; });
-    if (page === 'product') later(targeted ? 22000 : (greeted ? 1500 : 13000), function () { say(Object.assign({ id: 'p:' + path }, T.product), true); });
+    if (!greeted && page !== 'cart' && page !== 'product') later(1000, function () { if (say(Object.assign({ id: 'hello' }, visits > 1 ? T.helloBack : T.helloNew), true)) set(SS, 'greeted', true); });
     if (page === 'cart') later(900, function () { cartMsg(true); });
     var list = pageOffers(page);
+    if (page === 'product') {
+      // every product page gets ONE message ~2s after opening: the offer this product is in, or the product help.
+      // It is keyed to this product (not to the visit), and it does not count against the per-visit limit.
+      var first = greeted ? 1800 : 2200;
+      later(first, function () {
+        if (list.length === 1) say(Object.assign({ ms: 10000 }, list[0], { id: 'po:' + path, essential: true }), true);
+        else if (list.length > 1) say({ id: 'po:' + path, essential: true, pose: list[0].pose || 'present', slides: list, ms: list.length * 5500 + 2500, badgeAfter: true }, true);
+        else say(Object.assign({ id: 'p:' + path, essential: true }, T.product), true);
+        set(SS, 'greeted', true);
+      });
+      return;
+    }
     if (list.length) {
-      var first = list[0], d = first.delay != null ? Math.max(first.delay * 1000, greeted ? 0 : 10500) : 14000;
+      var f = list[0], d = f.delay != null ? Math.max(f.delay * 1000, greeted ? 0 : 10500) : 14000;
       later(d, function () {
-        if (list.length === 1) say(Object.assign({ ms: 10000 }, list[0]), true);
-        else say({ id: 'offers:' + page, pose: first.pose || 'present', slides: list, ms: list.length * 5500 + 2500, badgeAfter: true }, true);
+        // keyed to this page, so the same offers can appear again on another category/page
+        if (list.length === 1) say(Object.assign({ ms: 10000 }, list[0], { id: list[0].id + ':' + path }), true);
+        else say({ id: 'offers:' + path, pose: f.pose || 'present', slides: list, ms: list.length * 5500 + 2500, badgeAfter: true }, true);
       });
     }
   }
