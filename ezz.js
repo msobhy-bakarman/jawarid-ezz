@@ -225,7 +225,12 @@
       if (overlayHint() && overlayOpen()) return false;
       if (m.id && seen.indexOf(m.id) > -1) return false;
       var sessAuto = get(SS, 'auto', 0), last = get(SS, 'last', 0);
-      if (pageAuto >= MAXP || sessAuto >= MAXS || Date.now() - last < GAP) return false;
+      if (pageAuto >= MAXP || sessAuto >= MAXS) return false;
+      if (Date.now() - last < GAP) {
+        // too soon after the previous message (often from the previous page): try once more when the gap is over
+        if (!m.__retry) { var mm = Object.assign({}, m, { __retry: true }); setTimeout(function () { say(mm, true, extra); }, GAP - (Date.now() - last) + 400); }
+        return false;
+      }
       set(SS, 'auto', sessAuto + 1); pageAuto++;
       if (m.id) { seen.push(m.id); set(SS, 'seen', seen); }
     }
@@ -303,8 +308,8 @@
   function showOffers() {
     var n = new Date().toISOString().slice(0, 10), here = pageOffers(page);
     var rest = (C.offers || []).filter(function (o) {
-      return o.start <= n && n <= o.end && !o.onlyProducts && !o.onlyCategories && !here.some(function (h) { return h.id === o.id; });
-    }).map(prep);
+      return o.start <= n && n <= o.end && !here.some(function (h) { return h.id === o.id; });
+    }).map(function (o) { return Object.assign({}, o); });
     var all = here.concat(rest);
     if (!all.length) return say({ pose: 'think', text: 'ما فيه عروض الحين', sub: 'تابعنا، العروض تتجدد باستمرار.' });
     if (all.length === 1) return say(Object.assign({ ms: 12000 }, all[0]));
