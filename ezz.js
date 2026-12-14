@@ -57,7 +57,7 @@
 
   /* ---------- styles ---------- */
   var css = '' +
-    '.ezz-root{--ezz-w:118px;--ezz-ink:#2B1A12;--ezz-brand:#7B4A2D;--ezz-soft:#FFF4DC;--ezz-line:#E8D3B0;--ezz-bar:#C68B59;--ezz-ok:#4FA36B;position:fixed;left:10px;bottom:78px;z-index:998;transition:opacity .25s,transform .35s cubic-bezier(.3,.7,.3,1);font-family:inherit;direction:rtl;color:var(--ezz-ink)}' +
+    '.ezz-root{--ezz-w:118px;--ezz-ink:#2B1A12;--ezz-brand:#7B4A2D;--ezz-soft:#FFF4DC;--ezz-line:#E8D3B0;--ezz-bar:#C68B59;--ezz-ok:#4FA36B;position:fixed;left:10px;bottom:78px;z-index:90;transition:opacity .25s,transform .35s cubic-bezier(.3,.7,.3,1);font-family:inherit;direction:rtl;color:var(--ezz-ink)}' +
     '@media(max-width:767px){.ezz-root{--ezz-w:var(--ezz-wm,78px)!important;left:2px;bottom:86px}}' +
     '.ezz-body{position:relative;width:var(--ezz-w);aspect-ratio:280/398;cursor:pointer;opacity:0;transform:translateY(18px);transition:opacity .6s,transform .6s cubic-bezier(.3,.7,.3,1);outline:none;-webkit-tap-highlight-color:transparent}' +
     '.ezz-root.in .ezz-body{opacity:1;transform:none}' +
@@ -355,7 +355,7 @@
   function overlayHint() {
     var b = document.body.className;
     if (/modal-open|mm-wrapper--opened|open-search|search-open|menu-open|cart-open|no-scroll/.test(b)) return true;
-    if (document.querySelector('.offcanvas.show, .offcanvas.showing, .modal.show, .popup-sec.active, .popup-sec.show, .mm-menu--opened, [aria-modal=true].show, [aria-modal=true].active')) return true;
+    if (document.querySelector('.offcanvas.show, .offcanvas.showing, .modal.show, .popup-sec.active, .popup-sec.show, .popup-sec.is-open, .offer-modal.is-open, [class*=modal].is-open, .mm-menu--opened, [aria-modal=true].show, [aria-modal=true].active')) return true;
     var p = document.querySelectorAll('.popup-sec, .search-modal');
     for (var i = 0; i < p.length; i++) { var cs = getComputedStyle(p[i]); if (cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0.05 && p[i].offsetWidth > 0) return true; }
     return false;
