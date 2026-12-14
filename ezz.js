@@ -7,7 +7,7 @@
   var C = window.EZZ_CONFIG; if (!C || C.enabled === false) return;
   // test switch for the team: ?ezz=off hides Ezz in this browser only, ?ezz=on brings him back, ?ezz=full forces animations
   try {
-    var qm = /[?&]ezz=(off|on|full|lite|debug)/.exec(location.search);
+    var qm = /[?&]ezz=(off|on|full|lite|debug|notrack|plain)/.exec(location.search);
     if (qm) sessionStorage.setItem('ezz_mode', qm[1]);
     var MODE = sessionStorage.getItem('ezz_mode') || '';
     if (MODE === 'off') return;
@@ -54,6 +54,7 @@
 
   /* ---------- analytics ---------- */
   function track(a, msg) {
+    if (MODE === 'notrack') return;
     var ev = { event: 'ezz_interaction', ezz_action: a, ezz_page: page, ezz_msg: msg || '' };
     (window.dataLayer = window.dataLayer || []).push(ev);
     try { if (window.gtag) gtag('event', 'ezz_' + a, { ezz_page: page, ezz_msg: msg || '' }); } catch (e) { }
@@ -513,7 +514,12 @@
         '<br>body:' + document.body.className.slice(0, 60);
     }, 500);
   }
-  function start() { build(); setTimeout(mountRoot, 1500); setTimeout(mountRoot, 5000); place(); setTimeout(place, 1500); var rz; if (LITE) addEventListener('orientationchange', function () { setTimeout(place, 400); }); else addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(place, 250); }); watchOverlays(); runPage(); hooks(); if (MODE === 'debug') debugPanel(); }
+  function plainMode() {
+    var st = document.createElement('style');
+    st.textContent = 'html body .ezz-root.ezz-root .ezz-card{box-shadow:none!important;transition:none!important;transform:none!important;border-radius:10px!important;border-width:1px!important}.ezz-root *{animation:none!important;transition:none!important}';
+    document.head.appendChild(st);
+  }
+  function start() { if (MODE === 'plain') plainMode(); build(); setTimeout(mountRoot, 1500); setTimeout(mountRoot, 5000); place(); setTimeout(place, 1500); var rz; if (LITE) addEventListener('orientationchange', function () { setTimeout(place, 400); }); else addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(place, 250); }); watchOverlays(); runPage(); hooks(); if (MODE === 'debug') debugPanel(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   window.Ezz = { say: say, track: track, reset: function () { ['visits', 'snooze'].forEach(function (k) { LS.removeItem('ezz_' + k); }); ['auto', 'last', 'seen', 'greeted', 'counted'].forEach(function (k) { SS.removeItem('ezz_' + k); }); } };
 })();
