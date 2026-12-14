@@ -7,7 +7,7 @@
   var C = window.EZZ_CONFIG; if (!C || C.enabled === false) return;
   // test switch for the team: ?ezz=off hides Ezz in this browser only, ?ezz=on brings him back, ?ezz=full forces animations
   try {
-    var qm = /[?&]ezz=(off|on|full|lite)/.exec(location.search);
+    var qm = /[?&]ezz=(off|on|full|lite|debug)/.exec(location.search);
     if (qm) sessionStorage.setItem('ezz_mode', qm[1]);
     var MODE = sessionStorage.getItem('ezz_mode') || '';
     if (MODE === 'off') return;
@@ -77,6 +77,7 @@
     '.ezz-breath{animation:ezzB 4.4s ease-in-out infinite;will-change:transform}' +
     '.ezz-root{contain:layout style}.ezz-root.scrolling *{animation-play-state:paused!important}' +
     '.ezz-root.lite .ezz-breath{animation:none;will-change:auto}.ezz-root.lite:not(.pop) .ezz-act{animation:none!important}.ezz-root.lite .ezz-typing span{animation:none}' +
+    '.ezz-root.lite{transform:none!important;contain:none;transition:opacity .2s}.ezz-root.lite.away{transform:none!important;opacity:0}.ezz-root.lite .ezz-pose{display:none;transition:none}.ezz-root.lite .ezz-pose.on{display:block}.ezz-root.lite .ezz-lean{transition:none}.ezz-root.lite .ezz-shadow{display:none}' +
     '.ezz-pose{opacity:0;transition:opacity .15s linear;pointer-events:none}.ezz-pose.on{opacity:1}' +
     '.ezz-pose img{position:absolute;inset:0;width:100%;height:100%;user-select:none;-webkit-user-drag:none;margin:0;max-width:none}' +
     '.ezz-arm{transform-origin:71.2% 34.3%}.ezz-root.waving .ezz-arm{animation:ezzW 2s ease-in-out 1}' +
@@ -399,7 +400,7 @@
     }
     // idle 25s
     var lastAct = Date.now(), idled = false;
-    ['mousemove', 'scroll', 'touchstart', 'keydown'].forEach(function (ev) { addEventListener(ev, function () { lastAct = Date.now(); }, { passive: true }); });
+    (LITE ? ['touchstart'] : ['mousemove', 'scroll', 'touchstart', 'keydown']).forEach(function (ev) { addEventListener(ev, function () { lastAct = Date.now(); }, { passive: true }); });
     setInterval(function () { if (!idled && Date.now() - lastAct > 25000 && document.visibilityState === 'visible') { idled = true; say(Object.assign({ id: 'idle', act: 'menu' }, T.idle), true); } }, 2000);
     // exit intent (desktop)
     document.addEventListener('mouseout', function (e) { if (!e.relatedTarget && e.clientY < 8) say(Object.assign({ id: 'exit' }, T.exit), true); });
@@ -487,14 +488,35 @@
     hook(); setTimeout(hook, 3000); setTimeout(hook, 8000);
     document.addEventListener('click', function () { setTimeout(check, 400); setTimeout(check, 1500); }, true);
     setInterval(function () { if (document.visibilityState === 'visible' && Date.now() - lastScroll > 1000) check(); }, 3000);
-    addEventListener('scroll', function () {
+    if (!LITE) addEventListener('scroll', function () {
       lastScroll = Date.now();
       if (!root.classList.contains('scrolling')) root.classList.add('scrolling');
       clearTimeout(scrollingT); scrollingT = setTimeout(function () { root.classList.remove('scrolling'); }, 200);
     }, { passive: true });
     check();
   }
-  function start() { build(); setTimeout(mountRoot, 1500); setTimeout(mountRoot, 5000); place(); setTimeout(place, 1500); var rz; addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(place, 250); }); watchOverlays(); runPage(); hooks(); }
+  /* ---------- ?ezz=debug: on-screen state + scroll smoothness, for testing on a real phone ---------- */
+  function debugPanel() {
+    var d = document.createElement('div');
+    d.style.cssText = 'position:fixed;top:4px;left:4px;z-index:2147483647;background:rgba(0,0,0,.82);color:#fff;font:11px/1.45 monospace;padding:6px 8px;border-radius:8px;direction:ltr;text-align:left;pointer-events:none;max-width:70vw';
+    document.body.appendChild(d);
+    var frames = [], last = 0, long = 0, worst = 0, scrolling = false, st;
+    addEventListener('scroll', function () { scrolling = true; clearTimeout(st); st = setTimeout(function () { scrolling = false; }, 300); }, { passive: true });
+    (function f(t) { if (last && scrolling) { var dt = t - last; frames.push(dt); if (dt > 50) long++; if (dt > worst) worst = dt; } last = t; requestAnimationFrame(f); })(0);
+    setInterval(function () {
+      var r = root, reason = [];
+      if (r.classList.contains('min')) reason.push('MINIMIZED(snooze)');
+      if (r.classList.contains('away')) reason.push('AWAY:' + (overlayHint() ? 'hint' : '-') + '/' + (overlayOpen() ? 'open' : '-'));
+      var fps = frames.length ? Math.round(1000 / (frames.reduce(function (a, b) { return a + b; }, 0) / frames.length)) : '-';
+      var sc = document.querySelector('script[src*="jawarid-ezz@"]'), ver = sc ? sc.src.split('@')[1].split('/')[0] : 'local';
+      d.innerHTML = 'ezz ' + ver + ' | page:' + page + (LITE ? ' lite' : '') +
+        '<br>state: ' + (reason.join(' ') || 'VISIBLE') + ' | op:' + getComputedStyle(r).opacity +
+        '<br>msgs: page ' + pageAuto + ' / visit ' + get(SS, 'auto', 0) + ' | seen ' + seen.length +
+        '<br>scroll fps:' + fps + ' long:' + long + ' worst:' + Math.round(worst) + 'ms' +
+        '<br>body:' + document.body.className.slice(0, 60);
+    }, 500);
+  }
+  function start() { build(); setTimeout(mountRoot, 1500); setTimeout(mountRoot, 5000); place(); setTimeout(place, 1500); var rz; if (LITE) addEventListener('orientationchange', function () { setTimeout(place, 400); }); else addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(place, 250); }); watchOverlays(); runPage(); hooks(); if (MODE === 'debug') debugPanel(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   window.Ezz = { say: say, track: track, reset: function () { ['visits', 'snooze'].forEach(function (k) { LS.removeItem('ezz_' + k); }); ['auto', 'last', 'seen', 'greeted', 'counted'].forEach(function (k) { SS.removeItem('ezz_' + k); }); } };
 })();
