@@ -266,7 +266,14 @@
     document.addEventListener('mouseout', function (e) { if (!e.relatedTarget && e.clientY < 8) say(Object.assign({ id: 'exit' }, T.exit), true); });
   }
 
-  function start() { build(); runPage(); hooks(); }
+  /* keep clear of the theme's loyalty (rewards) button and bottom bar */
+  function place() {
+    if (!root) return;
+    var lb = document.querySelector('.loyalty_button_footer'), base = innerWidth < 768 ? 86 : 78;
+    if (lb && lb.offsetParent) { var r = lb.getBoundingClientRect(); if (r.left < 220 && r.width) base = Math.max(base, innerHeight - r.top + 6); }
+    root.style.bottom = base + 'px';
+  }
+  function start() { build(); place(); setTimeout(place, 1500); addEventListener('resize', place); runPage(); hooks(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   window.Ezz = { say: say, track: track, reset: function () { ['visits', 'snooze'].forEach(function (k) { LS.removeItem('ezz_' + k); }); ['auto', 'last', 'seen', 'greeted', 'counted'].forEach(function (k) { SS.removeItem('ezz_' + k); }); } };
 })();
