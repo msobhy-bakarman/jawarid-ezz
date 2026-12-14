@@ -102,6 +102,13 @@
     '.ezz-tab{position:absolute;left:-10px;bottom:0;width:52px;height:56px;border:2px solid var(--ezz-ink);border-left:0;border-radius:0 16px 16px 0;background:var(--ezz-soft);padding:3px;display:none;box-shadow:3px 3px 0 var(--ezz-ink);cursor:pointer}' +
     '.ezz-tab img{width:100%;height:100%;object-fit:contain;border-radius:50%}' +
     '.ezz-root.min .ezz-tab{display:block}.ezz-root.min .ezz-body,.ezz-root.min .ezz-card{display:none}' +
+    '.ezz-cartstrip{display:flex;gap:10px;align-items:flex-start;margin:4px 0 12px;padding:10px 12px;background:var(--ezz-soft,#FFF4DC);border:1.5px solid var(--ezz-ink,#2B1A12);border-radius:14px;box-shadow:3px 3px 0 var(--ezz-ink,#2B1A12);direction:rtl;text-align:right;color:var(--ezz-ink,#2B1A12);animation:ezzIn .45s cubic-bezier(.3,1.3,.5,1)}' +
+    '.ezz-cartstrip img{width:46px;height:46px;border-radius:50%;flex:none;border:2px solid #fff;box-shadow:0 0 0 1.5px var(--ezz-ink,#2B1A12);animation:ezzHi 1.6s ease-in-out 1;transform-origin:50% 90%;margin:0}' +
+    '.ezz-cartstrip b{display:block;font-size:14.5px;line-height:1.5}.ezz-cartstrip small{display:block;font-size:12.5px;color:#6d5a4c;line-height:1.5}' +
+    '.ezz-cartstrip a{display:inline-flex;align-items:center;gap:5px;margin-top:6px;background:#25D366;color:#fff!important;border-radius:9px;padding:4px 10px;font-size:12.5px;font-weight:800;text-decoration:none!important}' +
+    '.ezz-cartstrip a svg{width:14px;height:14px}' +
+    '@keyframes ezzIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}' +
+    '@keyframes ezzHi{0%,100%{transform:rotate(0)}20%,60%{transform:rotate(-8deg)}40%,80%{transform:rotate(6deg)}}' +
     (C.hideThemeWhatsapp ? '.whatsapp-icon{display:none!important}' : '') +
     '@keyframes ezzB{0%,100%{transform:scale(1,1)}50%{transform:scale(1.006,1.012)}}' +
     '@keyframes ezzW{0%,100%{transform:rotate(0)}15%,50%{transform:rotate(-8deg)}32%,68%{transform:rotate(5deg)}85%{transform:rotate(-3deg)}}' +
@@ -248,7 +255,8 @@
   function hooks() {
     // add to cart: Zid calls window.zidAddCartEventTracking on every add (zid.cart itself can't be wrapped)
     var pendingAdd = 0;
-    function onAdd() { track('add_to_cart_seen'); pendingAdd = Date.now(); setTimeout(flushAdd, 900); }
+    function onAdd() { track('add_to_cart_seen'); justAdded = pendingAdd = Date.now(); sawCart = false; setTimeout(function () { renderCartStrip(true); }, 1200); setTimeout(function () { renderCartStrip(true); }, 2500); setTimeout(flushAdd, 900); }
+    var sawCart = false;
     try {
       var origTrack = window.zidAddCartEventTracking;
       if (typeof origTrack === 'function' && !origTrack.__ezz) {
@@ -260,8 +268,10 @@
     function flushAdd() {
       if (!pendingAdd) return;
       if (Date.now() - pendingAdd > 60000) { pendingAdd = 0; return; }
+      if (sideCart()) sawCart = true;
       if (overlayOpen()) return setTimeout(flushAdd, 700);
       pendingAdd = 0;
+      if (sawCart) return; // Ezz already spoke inside the cart
       cart().then(function (c) {
         var goal = C.freeShippingAt || 250, left = goal - c.total;
         say(Object.assign({ progress: { now: Math.min(c.total, goal), goal: goal, note: c.total.toFixed(2) + ' من ' + goal + ' ريال' } }, left > 0 ? T.addedToCart : T.addedFree), false, { left: left });
@@ -282,6 +292,33 @@
     if (lb && lb.offsetParent) { var r = lb.getBoundingClientRect(); if (r.left < 220 && r.width) base = Math.max(base, innerHeight - r.top + 6); }
     root.style.bottom = base + 'px';
   }
+  /* ---------- Ezz inside the side cart ---------- */
+  var justAdded = 0;
+  function sideCart() { var sc = document.querySelector('.block-side-cart'); return sc && shown(sc) ? sc : null; }
+  function renderCartStrip(force) {
+    var sc = sideCart(); if (!sc) return;
+    var body = sc.querySelector('.offcanvas-body') || sc;
+    var old = body.querySelector('.ezz-cartstrip');
+    if (old && !force) return;
+    var CS = C.cartStrip || {};
+    cart().then(function (c) {
+      var m;
+      if (!c.qty) m = CS.empty;
+      else if (c.qty >= (C.wholesaleQty || 10)) m = CS.wholesale;
+      else if (Date.now() - justAdded < 60000) m = CS.added;
+      else m = CS.open;
+      if (!m) return;
+      var el = body.querySelector('.ezz-cartstrip') || document.createElement('div');
+      el.className = 'ezz-cartstrip';
+      var waText = m.wa ? (m.wa + (c.qty >= (C.wholesaleQty || 10) ? ' (' + c.qty + ' قطعة)' : '')) : null;
+      el.innerHTML = '<img alt="" src="' + asset('avatar') + '"><div><b>' + esc(m.text) + '</b>' + (m.sub ? '<small>' + esc(m.sub) + '</small>' : '') +
+        (waText ? '<a href="' + esc('https://wa.me/' + C.whatsapp + '?text=' + encodeURIComponent(waText)) + '" target="_blank" rel="noopener" data-ezz="cart_whatsapp">' + WA + esc(m.waLabel || 'كلّمني واتساب') + '</a>' : '') + '</div>';
+      if (!el.parentNode) body.insertBefore(el, body.firstChild);
+      var a = el.querySelector('a'); if (a) a.onclick = function () { track('whatsapp', 'cart_strip'); };
+      if (!old) track('cart_strip', m === CS.added ? 'added' : m === CS.wholesale ? 'wholesale' : m === CS.empty ? 'empty' : 'open');
+    });
+  }
+
   // an overlay counts only if it is really on screen and on top (closed popups often stay in the DOM)
   function shown(el) {
     if (!el || root.contains(el)) return false;
@@ -298,7 +335,7 @@
     return false;
   }
   function watchOverlays() {
-    var t; function check() { clearTimeout(t); t = setTimeout(function () { var o = overlayOpen(); root.classList.toggle('away', o); if (o) close(); }, 60); }
+    var t; function check() { clearTimeout(t); t = setTimeout(function () { var o = overlayOpen(); root.classList.toggle('away', o); if (o) close(); if (sideCart()) renderCartStrip(false); }, 60); }
     new MutationObserver(check).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class', 'aria-modal'] });
     setInterval(check, 1500);
     check();
