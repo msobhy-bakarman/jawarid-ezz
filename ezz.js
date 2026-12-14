@@ -57,11 +57,11 @@
 
   /* ---------- styles ---------- */
   var css = '' +
-    '.ezz-root{--ezz-w:118px;position:fixed;left:10px;bottom:78px;z-index:9990;font-family:inherit;direction:rtl;color:#2B1A12}' +
-    '@media(max-width:767px){.ezz-root{--ezz-w:78px;left:2px;bottom:86px}}' +
+    '.ezz-root{--ezz-w:118px;--ezz-ink:#2B1A12;--ezz-brand:#7B4A2D;--ezz-soft:#FFF4DC;--ezz-line:#E8D3B0;--ezz-bar:#C68B59;--ezz-ok:#4FA36B;position:fixed;left:10px;bottom:78px;z-index:9990;font-family:inherit;direction:rtl;color:var(--ezz-ink)}' +
+    '@media(max-width:767px){.ezz-root{--ezz-w:var(--ezz-wm,78px)!important;left:2px;bottom:86px}}' +
     '.ezz-body{position:relative;width:var(--ezz-w);aspect-ratio:280/398;cursor:pointer;opacity:0;transform:translateY(18px);transition:opacity .6s,transform .6s cubic-bezier(.3,.7,.3,1);outline:none;-webkit-tap-highlight-color:transparent}' +
     '.ezz-root.in .ezz-body{opacity:1;transform:none}' +
-    '.ezz-body:focus-visible{outline:3px solid #4FA36B;outline-offset:4px;border-radius:12px}' +
+    '.ezz-body:focus-visible{outline:3px solid var(--ezz-ok);outline-offset:4px;border-radius:12px}' +
     '.ezz-lean,.ezz-act,.ezz-breath,.ezz-pose{position:absolute;inset:0}' +
     '.ezz-lean,.ezz-act,.ezz-breath{transform-origin:50% 98%}.ezz-lean{transition:transform .9s cubic-bezier(.3,.7,.3,1)}' +
     '.ezz-breath{animation:ezzB 4.4s ease-in-out infinite}' +
@@ -77,28 +77,28 @@
     '.ezz-root[data-p=hips]:not(.pop) .ezz-act{animation:ezzY 3.2s ease-in-out infinite alternate}' +
     '.ezz-badge{position:absolute;top:6%;right:4%;min-width:20px;height:20px;border-radius:10px;background:#E85D45;color:#fff;font-weight:800;font-size:12px;line-height:20px;text-align:center;padding:0 5px;box-shadow:0 0 0 3px #fff;transform:scale(0);transition:transform .3s cubic-bezier(.3,1.6,.5,1)}' +
     '.ezz-root.has-badge .ezz-badge{transform:scale(1)}' +
-    '.ezz-card{position:absolute;left:calc(var(--ezz-w)*.55);bottom:calc(var(--ezz-w)*1.32);width:290px;max-width:calc(100vw - 24px);background:#fff;border:2px solid #2B1A12;border-radius:18px 18px 18px 6px;box-shadow:5px 5px 0 #2B1A12,0 12px 30px rgba(43,26,18,.18);padding:12px 14px;opacity:0;transform:translateY(8px) scale(.95);transform-origin:0 100%;transition:opacity .22s,transform .25s cubic-bezier(.3,1.3,.5,1);pointer-events:none;text-align:right}' +
+    '.ezz-card{position:absolute;left:calc(var(--ezz-w)*.55);bottom:calc(var(--ezz-w)*1.32);width:290px;max-width:calc(100vw - 24px);background:#fff;border:2px solid var(--ezz-ink);border-radius:18px 18px 18px 6px;box-shadow:5px 5px 0 var(--ezz-ink),0 12px 30px rgba(43,26,18,.18);padding:12px 14px;opacity:0;transform:translateY(8px) scale(.95);transform-origin:0 100%;transition:opacity .22s,transform .25s cubic-bezier(.3,1.3,.5,1);pointer-events:none;text-align:right}' +
     '@media(max-width:767px){.ezz-card{left:6px;width:calc(100vw - 24px);max-width:320px;bottom:calc(var(--ezz-w)*1.5)}}' +
     '.ezz-card.on{opacity:1;transform:none;pointer-events:auto}' +
-    '.ezz-name{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:#7B4A2D;margin:0 0 2px}' +
-    '.ezz-name i{width:7px;height:7px;border-radius:50%;background:#4FA36B;box-shadow:0 0 0 3px rgba(79,163,107,.2)}' +
+    '.ezz-name{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:var(--ezz-brand);margin:0 0 2px}' +
+    '.ezz-name i{width:7px;height:7px;border-radius:50%;background:var(--ezz-ok);box-shadow:0 0 0 3px rgba(79,163,107,.2)}' +
     '.ezz-text{font-size:15.5px;font-weight:700;line-height:1.55;padding-left:22px}.ezz-text small{display:block;font-weight:500;font-size:13px;color:#6d5a4c;margin-top:2px}' +
-    '.ezz-typing{display:inline-flex;gap:4px;padding:6px 0}.ezz-typing span{width:7px;height:7px;border-radius:50%;background:#C68B59;animation:ezzD 1s infinite}' +
+    '.ezz-typing{display:inline-flex;gap:4px;padding:6px 0}.ezz-typing span{width:7px;height:7px;border-radius:50%;background:var(--ezz-bar);animation:ezzD 1s infinite}' +
     '.ezz-typing span:nth-child(2){animation-delay:.15s}.ezz-typing span:nth-child(3){animation-delay:.3s}' +
-    '.ezz-x{position:absolute;top:6px;left:8px;width:24px;height:24px;border-radius:50%;border:0;background:#f3ebdd;color:#2B1A12;font-weight:800;line-height:24px;padding:0;cursor:pointer;font-size:15px}' +
+    '.ezz-x{position:absolute;top:6px;left:8px;width:24px;height:24px;border-radius:50%;border:0;background:#f3ebdd;color:var(--ezz-ink);font-weight:800;line-height:24px;padding:0;cursor:pointer;font-size:15px}' +
     '.ezz-ctas{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}' +
     '.ezz-cta{border:0;border-radius:10px;padding:7px 12px;font-weight:800;font-size:13.5px;text-decoration:none!important;display:inline-flex;align-items:center;gap:6px;cursor:pointer;line-height:1.4}' +
-    '.ezz-cta.p{background:#2B1A12;color:#FFF4DC!important}.ezz-cta.wa{background:#25D366;color:#fff!important}.ezz-cta.s{background:#FFF4DC;color:#2B1A12;border:1.5px solid #E8D3B0}' +
+    '.ezz-cta.p{background:var(--ezz-ink);color:var(--ezz-soft)!important}.ezz-cta.wa{background:#25D366;color:#fff!important}.ezz-cta.s{background:var(--ezz-soft);color:var(--ezz-ink);border:1.5px solid var(--ezz-line)}' +
     '.ezz-cta svg{width:16px;height:16px}' +
     '.ezz-progress{margin-top:8px}.ezz-progress .t{height:8px;background:#efe6d6;border-radius:99px;overflow:hidden}' +
-    '.ezz-progress .t i{display:block;height:100%;width:0;background:linear-gradient(90deg,#C68B59,#4FA36B);border-radius:99px;transition:width .8s ease}' +
+    '.ezz-progress .t i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ezz-bar),var(--ezz-ok));border-radius:99px;transition:width .8s ease}' +
     '.ezz-progress small{font-size:12px;color:#6d5a4c}' +
     '.ezz-menu{display:grid;gap:6px;margin-top:8px}' +
-    '.ezz-menu button{text-align:right;border:1.5px solid #E8D3B0;background:#FFF4DC;border-radius:12px;padding:8px 10px;font-weight:700;font-size:14px;color:#2B1A12;display:flex;align-items:center;gap:8px;cursor:pointer;font-family:inherit}' +
-    '.ezz-menu button:hover{border-color:#C68B59;background:#fff}.ezz-menu em{font-style:normal;font-size:17px}' +
+    '.ezz-menu button{text-align:right;border:1.5px solid var(--ezz-line);background:var(--ezz-soft);border-radius:12px;padding:8px 10px;font-weight:700;font-size:14px;color:var(--ezz-ink);display:flex;align-items:center;gap:8px;cursor:pointer;font-family:inherit}' +
+    '.ezz-menu button:hover{border-color:var(--ezz-bar);background:#fff}.ezz-menu em{font-style:normal;font-size:17px}' +
     '.ezz-foot{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:11.5px;color:#9a8572}' +
     '.ezz-foot button{border:0;background:none;color:#9a8572;text-decoration:underline;font-size:11.5px;padding:0;cursor:pointer;font-family:inherit}' +
-    '.ezz-tab{position:absolute;left:-10px;bottom:0;width:52px;height:56px;border:2px solid #2B1A12;border-left:0;border-radius:0 16px 16px 0;background:#FFF4DC;padding:3px;display:none;box-shadow:3px 3px 0 #2B1A12;cursor:pointer}' +
+    '.ezz-tab{position:absolute;left:-10px;bottom:0;width:52px;height:56px;border:2px solid var(--ezz-ink);border-left:0;border-radius:0 16px 16px 0;background:var(--ezz-soft);padding:3px;display:none;box-shadow:3px 3px 0 var(--ezz-ink);cursor:pointer}' +
     '.ezz-tab img{width:100%;height:100%;object-fit:contain;border-radius:50%}' +
     '.ezz-root.min .ezz-tab{display:block}.ezz-root.min .ezz-body,.ezz-root.min .ezz-card{display:none}' +
     (C.hideThemeWhatsapp ? '.whatsapp-icon{display:none!important}' : '') +
@@ -128,6 +128,10 @@
       '<div class="ezz-body" tabindex="0" role="button" aria-label="كلّم عز"><div class="ezz-shadow"></div>' +
       '<div class="ezz-lean"><div class="ezz-act"><div class="ezz-breath">' + layers + '</div></div></div><span class="ezz-badge">1</span></div>' +
       '<button class="ezz-tab" aria-label="رجّع عز"><img alt="" src="' + asset('avatar') + '"></button>';
+    var th = C.theme || {}, map = { ink: '--ezz-ink', brand: '--ezz-brand', soft: '--ezz-soft', line: '--ezz-line', bar: '--ezz-bar', ok: '--ezz-ok' };
+    Object.keys(map).forEach(function (k) { if (th[k]) root.style.setProperty(map[k], th[k]); });
+    if (C.size && C.size.desktop) root.style.setProperty('--ezz-w', C.size.desktop + 'px');
+    if (C.size && C.size.mobile) root.style.setProperty('--ezz-wm', C.size.mobile + 'px');
     document.body.appendChild(root);
     body = root.querySelector('.ezz-body'); card = root.querySelector('.ezz-card');
     body.addEventListener('click', openMenu);
