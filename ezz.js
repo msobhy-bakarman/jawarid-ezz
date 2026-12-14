@@ -282,16 +282,25 @@
     if (lb && lb.offsetParent) { var r = lb.getBoundingClientRect(); if (r.left < 220 && r.width) base = Math.max(base, innerHeight - r.top + 6); }
     root.style.bottom = base + 'px';
   }
+  // an overlay counts only if it is really on screen and on top (closed popups often stay in the DOM)
+  function shown(el) {
+    if (!el || root.contains(el)) return false;
+    var r = el.getBoundingClientRect();
+    if (r.width < 60 || r.height < 60 || r.right <= 0 || r.bottom <= 0 || r.left >= innerWidth || r.top >= innerHeight) return false;
+    var x = Math.min(Math.max(r.left + r.width / 2, 1), innerWidth - 1), y = Math.min(Math.max(r.top + r.height / 2, 1), innerHeight - 1);
+    var t = document.elementFromPoint(x, y);
+    return !!t && (t === el || el.contains(t));
+  }
   function overlayOpen() {
-    var b = document.body;
-    if (b.classList.contains('modal-open') || /mm-wrapper--opened/.test(b.className)) return true;
-    var o = document.querySelectorAll('.offcanvas.show, .offcanvas.showing, .modal.show, .mm-menu--opened, [role=dialog][aria-modal=true]');
-    for (var i = 0; i < o.length; i++) { if (o[i].offsetParent !== null || getComputedStyle(o[i]).position === 'fixed') { if (!root.contains(o[i])) return true; } }
+    if (/mm-wrapper--opened/.test(document.body.className)) return true;
+    var o = document.querySelectorAll('.offcanvas, .modal, .mm-menu, [role=dialog], [aria-modal=true], [class*=popup], [class*=quick-view__dialog]');
+    for (var i = 0; i < o.length; i++) if (shown(o[i])) return true;
     return false;
   }
   function watchOverlays() {
     var t; function check() { clearTimeout(t); t = setTimeout(function () { var o = overlayOpen(); root.classList.toggle('away', o); if (o) close(); }, 60); }
     new MutationObserver(check).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class', 'aria-modal'] });
+    setInterval(check, 1500);
     check();
   }
   function start() { build(); place(); setTimeout(place, 1500); addEventListener('resize', place); watchOverlays(); runPage(); hooks(); }
