@@ -120,6 +120,13 @@
     '.ezz-cartstrip a svg{width:14px;height:14px}' +
     '@keyframes ezzIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}' +
     '@keyframes ezzHi{0%,100%{transform:rotate(0)}20%,60%{transform:rotate(-8deg)}40%,80%{transform:rotate(6deg)}}' +
+    '.ezz-chip{display:inline-block;background:var(--ezz-brand,#C15546);color:#fff;border-radius:99px;padding:1px 9px;font-size:11.5px;font-weight:800;margin-bottom:4px}' +
+    '.ezz-slide{display:none}.ezz-slide.on{display:block;animation:ezzIn .35s ease}' +
+    '.ezz-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}' +
+    '.ezz-dots{display:flex;gap:5px;align-items:center}.ezz-dots i{width:7px;height:7px;border-radius:99px;background:var(--ezz-line,#E8D3B0);transition:width .25s,background .25s;cursor:pointer}' +
+    '.ezz-dots i.on{width:18px;background:var(--ezz-brand,#C15546)}' +
+    '.ezz-arrows{display:flex;gap:6px}.ezz-arrows button{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--ezz-line,#E8D3B0);background:#fff;color:var(--ezz-ink,#2B1A12);font-weight:800;line-height:1;padding:0;cursor:pointer;font-family:inherit}' +
+    '.ezz-arrows button:hover{border-color:var(--ezz-brand,#C15546)}' +
     (C.hideThemeWhatsapp ? '.whatsapp-icon{display:none!important}' : '') +
     (C.hideLoyaltyButton ? '.loyalty_button_footer{display:none!important}' : '') +
     '@keyframes ezzB{0%,100%{transform:scale(1,1)}50%{transform:scale(1.006,1.012)}}' +
@@ -158,6 +165,10 @@
     body.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openMenu(); } });
     root.querySelector('.ezz-tab').addEventListener('click', restore);
     card.addEventListener('click', onCard);
+    card.addEventListener('mouseenter', function () { slidePaused = true; });
+    var sx = 0;
+    card.addEventListener('touchstart', function (e) { slidePaused = true; sx = e.touches[0].clientX; }, { passive: true });
+    card.addEventListener('touchend', function (e) { var dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 40 && slideList) goSlide(slideI + (dx > 0 ? 1 : -1)); }, { passive: true });
     root.querySelector('.ezz-arm').addEventListener('animationend', function () { root.classList.remove('waving'); });
     if (matchMedia('(hover:hover)').matches) document.addEventListener('mousemove', function (e) {
       var r = body.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), t = Math.max(-1, Math.min(1, dx / 600));
@@ -182,6 +193,31 @@
   function wave() { root.classList.remove('waving'); void root.offsetWidth; root.classList.add('waving'); }
 
   /* m = {id,pose,text,sub,cta:{label,url},wa,waLabel,act,progress:{now,goal,note},menu,ms} */
+  function ctasHtml(m) {
+    var id = esc(m.id || ''), c = '';
+    if (m.cta) c += '<a class="ezz-cta p" href="' + esc(m.cta.url) + '" data-track="cta" data-id="' + id + '">' + esc(m.cta.label) + '</a>';
+    if (m.wa) c += '<a class="ezz-cta wa" href="' + esc(waLink(m.wa)) + '" target="_blank" rel="noopener" data-track="whatsapp" data-id="' + id + '">' + WA + esc(m.waLabel || 'كلّمني واتساب') + '</a>';
+    if (m.act) c += '<button class="ezz-cta s" data-act="' + esc(m.act) + '">' + esc(m.actLabel || 'ساعدني أختار') + '</button>';
+    return c ? '<div class="ezz-ctas">' + c + '</div>' : '';
+  }
+  var slideT = null, slideI = 0, slideList = null, slidePaused = false;
+  function stopSlides() { clearInterval(slideT); slideT = null; slideList = null; }
+  function goSlide(i) {
+    if (!slideList) return;
+    var n = slideList.length; slideI = (i + n) % n;
+    [].forEach.call(card.querySelectorAll('.ezz-slide'), function (el, k) { el.classList.toggle('on', k === slideI); });
+    [].forEach.call(card.querySelectorAll('.ezz-dots i'), function (el, k) { el.classList.toggle('on', k === slideI); });
+    pose(slideList[slideI].pose || 'present');
+    track('offer_view', slideList[slideI].id);
+  }
+  function slidesHtml(list) {
+    return '<span class="ezz-chip">' + list.length + ' عروض لك</span>' +
+      list.map(function (o, k) {
+        return '<div class="ezz-slide' + (k ? '' : ' on') + '"><div class="ezz-text">' + esc(o.text) + (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + '</div>' + ctasHtml(o) + '</div>';
+      }).join('') +
+      '<div class="ezz-nav"><div class="ezz-dots">' + list.map(function (o, k) { return '<i data-slide="' + k + '"' + (k ? '' : ' class="on"') + '></i>'; }).join('') + '</div>' +
+      '<div class="ezz-arrows"><button data-nav="-1" aria-label="العرض السابق">›</button><button data-nav="1" aria-label="العرض التالي">‹</button></div></div>';
+  }
   function say(m, auto, extra) {
     if (!m || !root) return false;
     if (root.classList.contains('min')) { if (auto) root.classList.add('has-badge'); return false; }
@@ -194,20 +230,31 @@
       if (m.id) { seen.push(m.id); set(SS, 'seen', seen); }
     }
     set(SS, 'last', Date.now());
+    stopSlides();
     pose(m.pose);
-    var id = esc(m.id || ''), ctas = '';
-    if (m.cta) ctas += '<a class="ezz-cta p" href="' + esc(m.cta.url) + '" data-track="cta" data-id="' + id + '">' + esc(m.cta.label) + '</a>';
-    if (m.wa) ctas += '<a class="ezz-cta wa" href="' + esc(waLink(m.wa)) + '" target="_blank" rel="noopener" data-track="whatsapp" data-id="' + id + '">' + WA + esc(m.waLabel || 'كلّمني واتساب') + '</a>';
-    if (m.act) ctas += '<button class="ezz-cta s" data-act="' + esc(m.act) + '">' + esc(m.actLabel || 'ساعدني أختار') + '</button>';
+    var ctas = ctasHtml(m);
     var prog = m.progress ? '<div class="ezz-progress"><div class="t"><i></i></div><small>' + esc(m.progress.note) + '</small></div>' : '';
     var menu = m.menu ? '<div class="ezz-menu">' + (C.quickMenu || []).map(function (q, i) { return '<button data-q="' + i + '"><em>' + esc(q.icon) + '</em>' + esc(q.label) + '</button>'; }).join('') + '</div>' +
       '<div class="ezz-foot"><span>بنرد عادةً خلال دقائق</span><button data-act="minimize">أخفي عز</button></div>' : '';
     card.innerHTML = '<button class="ezz-x" aria-label="إغلاق">×</button><div class="ezz-name"><i></i>عز · من فريق جوارد</div>' +
       '<div class="ezz-text"><span class="ezz-typing"><span></span><span></span><span></span></span></div>';
     card.classList.add('on'); root.classList.remove('has-badge');
+    if (m.slides && m.slides.length > 1) {
+      var list = m.slides;
+      setTimeout(function () {
+        var tx = card.querySelector('.ezz-text'); tx.parentNode.removeChild(tx);
+        card.insertAdjacentHTML('beforeend', slidesHtml(list));
+        slideList = list; slideI = 0; slidePaused = false; track('offer_view', list[0].id);
+        slideT = setInterval(function () { if (!slidePaused) goSlide(slideI + 1); }, m.every || 5500);
+      }, auto ? 650 : 250);
+      track(auto ? 'auto_message' : 'message', m.id || 'offers');
+      clearTimeout(hideT);
+      if (m.ms !== 0) hideT = setTimeout(function () { close(); if (m.badgeAfter) { root.querySelector('.ezz-badge').textContent = list.length; root.classList.add('has-badge'); } }, (m.ms || 8000) + 650);
+      return true;
+    }
     setTimeout(function () {
       card.querySelector('.ezz-text').innerHTML = esc(fill(m.text, extra)) + (m.sub ? '<small>' + esc(fill(m.sub, extra)) + '</small>' : '');
-      card.insertAdjacentHTML('beforeend', prog + (ctas ? '<div class="ezz-ctas">' + ctas + '</div>' : '') + menu);
+      card.insertAdjacentHTML('beforeend', prog + ctas + menu);
       if (m.progress) setTimeout(function () { var i = card.querySelector('.ezz-progress i'); if (i) i.style.width = Math.min(100, m.progress.now / m.progress.goal * 100) + '%'; }, 60);
     }, auto ? 650 : 250);
     track(auto ? 'auto_message' : 'message', m.id || m.text);
@@ -215,9 +262,11 @@
     if (m.ms !== 0) hideT = setTimeout(close, (m.ms || 8000) + 650);
     return true;
   }
-  function close() { card.classList.remove('on'); }
+  function close() { card.classList.remove('on'); stopSlides(); }
   function onCard(e) {
+    var dot = e.target.closest('[data-slide]'); if (dot) { slidePaused = true; return goSlide(+dot.dataset.slide); }
     var t = e.target.closest('button,a'); if (!t) return;
+    if (t.dataset.nav) { slidePaused = true; return goSlide(slideI + (+t.dataset.nav)); }
     if (t.classList.contains('ezz-x')) { close(); clearTimeout(hideT); track('close'); return; }
     if (t.dataset.track) { track(t.dataset.track, t.dataset.id); return; }
     if (t.dataset.q != null) {
@@ -228,7 +277,7 @@
     if (t.dataset.act === 'minimize') return minimize();
     if (t.dataset.act === 'menu') return openMenu();
   }
-  function openMenu() { track('open'); var m = Object.assign({}, T.menuTitle, { menu: true, ms: 0 }); say(m); }
+  function openMenu() { track('open'); root.classList.remove('has-badge'); root.querySelector('.ezz-badge').textContent = '1'; var m = Object.assign({}, T.menuTitle, { menu: true, ms: 0 }); say(m); }
   function offers(p) {
     var now = new Date().toISOString().slice(0, 10);
     var norm = function (x) { return String(x).replace(/-/g, '').toLowerCase(); };
@@ -240,10 +289,26 @@
       return true;
     });
   }
+  function prep(o) {
+    var m = Object.assign({}, o);
+    if (page === 'product' && o.productText && offers('product').indexOf(o) > -1) { m.text = o.productText; m.sub = o.productSub || o.sub; }
+    return m;
+  }
+  function pageOffers(p) {
+    return offers(p).slice().sort(function (a, b) {
+      var ta = (a.onlyProducts || a.onlyCategories) ? 1 : 0, tb = (b.onlyProducts || b.onlyCategories) ? 1 : 0;
+      return (tb - ta) || ((b.priority || 0) - (a.priority || 0));
+    }).map(prep);
+  }
   function showOffers() {
-    var all = (C.offers || []).filter(function (o) { var n = new Date().toISOString().slice(0, 10); return o.start <= n && n <= o.end; });
+    var n = new Date().toISOString().slice(0, 10), here = pageOffers(page);
+    var rest = (C.offers || []).filter(function (o) {
+      return o.start <= n && n <= o.end && !o.onlyProducts && !o.onlyCategories && !here.some(function (h) { return h.id === o.id; });
+    }).map(prep);
+    var all = here.concat(rest);
     if (!all.length) return say({ pose: 'think', text: 'ما فيه عروض الحين', sub: 'تابعنا، العروض تتجدد باستمرار.' });
-    say(Object.assign({ ms: 10000 }, all[Math.floor(Math.random() * all.length)]));
+    if (all.length === 1) return say(Object.assign({ ms: 12000 }, all[0]));
+    say({ pose: all[0].pose || 'present', slides: all, ms: 0 });
   }
   function minimize() { close(); root.classList.add('min'); set(LS, 'snooze', Date.now() + SNOOZE); track('minimize'); }
   function restore() { root.classList.remove('min'); set(LS, 'snooze', 0); track('restore'); setTimeout(function () { say(T.restore); }, 300); }
@@ -275,12 +340,14 @@
     var targeted = offers(page).some(function (o) { return o.onlyProducts && o.onlyProducts.length; });
     if (page === 'product') later(targeted ? 22000 : (greeted ? 1500 : 13000), function () { say(Object.assign({ id: 'p:' + path }, T.product), true); });
     if (page === 'cart') later(900, function () { cartMsg(true); });
-    offers(page).forEach(function (o, i) {
-      var m = Object.assign({ ms: 10000 }, o);
-      if (page === 'product' && o.productText) { m.text = o.productText; m.sub = o.productSub || o.sub; }
-      var d = o.delay != null ? Math.max(o.delay * 1000, greeted ? 0 : 10500) + i * 12000 : 14000 + i * 14000;
-      later(d, function () { say(m, true); });
-    });
+    var list = pageOffers(page);
+    if (list.length) {
+      var first = list[0], d = first.delay != null ? Math.max(first.delay * 1000, greeted ? 0 : 10500) : 14000;
+      later(d, function () {
+        if (list.length === 1) say(Object.assign({ ms: 10000 }, list[0]), true);
+        else say({ id: 'offers:' + page, pose: first.pose || 'present', slides: list, ms: list.length * 5500 + 2500, badgeAfter: true }, true);
+      });
+    }
   }
 
   /* ---------- generic triggers ---------- */
