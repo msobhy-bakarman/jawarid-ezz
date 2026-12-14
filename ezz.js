@@ -5,6 +5,15 @@
   'use strict';
   if (window.__ezzLoaded) return; window.__ezzLoaded = true;
   var C = window.EZZ_CONFIG; if (!C || C.enabled === false) return;
+  // test switch for the team: ?ezz=off hides Ezz in this browser only, ?ezz=on brings him back, ?ezz=full forces animations
+  try {
+    var qm = /[?&]ezz=(off|on|full|lite)/.exec(location.search);
+    if (qm) sessionStorage.setItem('ezz_mode', qm[1]);
+    var MODE = sessionStorage.getItem('ezz_mode') || '';
+    if (MODE === 'off') return;
+  } catch (e) { var MODE = ''; }
+  // phones get a lite Ezz: no continuous idle motion (only pose changes and messages animate)
+  var LITE = MODE === 'lite' || (MODE !== 'full' && !C.mobileAnimations && window.matchMedia && matchMedia('(pointer:coarse)').matches);
   var L = C.limits || {}, T = C.texts || {};
   var MAXP = L.maxAutoPerPage || 3, MAXS = L.maxAutoPerSession || 6, GAP = (L.gapSeconds || 9) * 1000, SNOOZE = (L.snoozeMinutes || 30) * 60000;
   var POSES = ['wave', 'hips', 'present', 'think', 'write', 'thumbs'];
@@ -67,6 +76,7 @@
     '.ezz-lean,.ezz-act,.ezz-breath{transform-origin:50% 98%}.ezz-lean{transition:transform .9s cubic-bezier(.3,.7,.3,1)}' +
     '.ezz-breath{animation:ezzB 4.4s ease-in-out infinite;will-change:transform}' +
     '.ezz-root{contain:layout style}.ezz-root.scrolling *{animation-play-state:paused!important}' +
+    '.ezz-root.lite .ezz-breath{animation:none;will-change:auto}.ezz-root.lite:not(.pop) .ezz-act{animation:none!important}.ezz-root.lite .ezz-typing span{animation:none}' +
     '.ezz-pose{opacity:0;transition:opacity .15s linear;pointer-events:none}.ezz-pose.on{opacity:1}' +
     '.ezz-pose img{position:absolute;inset:0;width:100%;height:100%;user-select:none;-webkit-user-drag:none;margin:0;max-width:none}' +
     '.ezz-arm{transform-origin:71.2% 34.3%}.ezz-root.waving .ezz-arm{animation:ezzW 2s ease-in-out 1}' +
@@ -128,7 +138,7 @@
   var root, body, card, cur = 'wave', hideT, pageAuto = 0, seen = get(SS, 'seen', []);
   function build() {
     var st = document.createElement('style'); st.id = 'ezz-style'; st.textContent = css; document.head.appendChild(st);
-    root = document.createElement('div'); root.className = 'ezz-root'; root.dataset.p = 'wave';
+    root = document.createElement('div'); root.className = 'ezz-root' + (LITE ? ' lite' : ''); root.dataset.p = 'wave';
     var layers = POSES.map(function (p) {
       return p === 'wave'
         ? '<div class="ezz-pose on" data-p="wave"><img alt="" src="' + asset('wave_base') + '"><img class="ezz-arm" alt="" src="' + asset('wave_arm') + '"></div>'
