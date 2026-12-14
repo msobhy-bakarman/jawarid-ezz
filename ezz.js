@@ -110,6 +110,7 @@
     '@keyframes ezzIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}' +
     '@keyframes ezzHi{0%,100%{transform:rotate(0)}20%,60%{transform:rotate(-8deg)}40%,80%{transform:rotate(6deg)}}' +
     (C.hideThemeWhatsapp ? '.whatsapp-icon{display:none!important}' : '') +
+    (C.hideLoyaltyButton ? '.loyalty_button_footer{display:none!important}' : '') +
     '@keyframes ezzB{0%,100%{transform:scale(1,1)}50%{transform:scale(1.006,1.012)}}' +
     '@keyframes ezzW{0%,100%{transform:rotate(0)}15%,50%{transform:rotate(-8deg)}32%,68%{transform:rotate(5deg)}85%{transform:rotate(-3deg)}}' +
     '@keyframes ezzP{0%,100%{transform:scale(1,1)}25%{transform:scale(1.04,.95)}55%{transform:scale(.985,1.03)}80%{transform:scale(1.006,.996)}}' +
