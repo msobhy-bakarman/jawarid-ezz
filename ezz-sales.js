@@ -48,14 +48,16 @@
     whyPair: 'أغلب اللي أخذوا هذا المنتج، أخذوا معه هذا.',
     whyCart: 'أغلب اللي طلبوا زي طلبك، أخذوا معه هذا.',
     whyGap: 'ولو ضفته، شحن طلبك يصير علينا.',
-    add: 'ضيفه لسلتي', no: 'لا، شكرًا', view: 'شوفه', addedShort: '✓ في سلتك',
+    add: '+ ضيفه', no: 'لا، شكرًا', view: 'شوفه', addedShort: '✓ في سلتك',
     added: 'تم، حطّيته في سلتك 👌',
     addedLeft: 'باقي لك {left} ريال والشحن علينا.',
     addedFree: 'وشحن طلبك صار علينا 🎉',
     addedHeavy: 'طلبك فوق {kg} كيلو، فالشحن بالسعر العادي.',
     heavy: 'طلبك أثقل من {kg} كيلو',
     heavySub: 'الشحن المجاني يشمل الطلبات لحد {kg} كيلو، وطلبك يتشحن بالسعر العادي. لو للمشروع، أطلع لك سعر جملة.',
-    bundle: '🎁 ضيف قطعة كمان من المحاصيل المختارة، والثالثة هدية علينا'
+    bundleTitle: 'عرض القهوة ٢+١ ☕',
+    bundle: 'عندك في السلة قهوة من المحاصيل المختارة. ضيف قطعة قهوة كمان منها، والثالثة هدية علينا.',
+    bundleCta: 'شوف قهوة العرض'
   }, S.texts || {});
   function t(s, left) { return String(s || '').replace(/\{kg\}/g, MAXG / 1000).replace(/\{left\}/g, left != null ? Math.ceil(left) : ''); }
 
@@ -73,6 +75,8 @@
   function product(id) {
     id = norm(id);
     if (cache[id]) return cache[id];
+    var saved = ss('p_' + id, null);   // نفس المنتج ما يتطلبش من زد تاني لمدة ربع ساعة
+    if (saved && Date.now() - saved.at < 900000) return (cache[id] = Promise.resolve(saved.p));
     cache[id] = Promise.resolve().then(function () { return zid.products.get(id); }).then(function (r) {
       var d = r && (r.data || r); d = d && (d.product || d);
       if (!d || !d.id) throw new Error('no product');
@@ -88,7 +92,7 @@
         options: !!(d.has_options || d.has_fields || (d.variants && d.variants.length) || (d.options && d.options.length)),
         url: d.html_url || ('/products/' + id), live: d.is_published !== false
       };
-    }).catch(function (e) { log('ما قدرتش أجيب المنتج', id, e); delete cache[id]; return null; });
+    }).then(function (p) { sset('p_' + id, { at: Date.now(), p: p }); return p; }).catch(function (e) { log('ما قدرتش أجيب المنتج', id, e); delete cache[id]; return null; });
     return cache[id];
   }
 
@@ -107,8 +111,18 @@
     base.forEach(function (b) { (PAIRS[b] || []).forEach(function (x) { if (!skip[x] && base.indexOf(x) < 0 && cands.indexOf(x) < 0) { cands.push(x); pairSet[x] = 1; } }); });
     if (fill) FILL.forEach(function (x) { if (!skip[x] && cands.indexOf(x) < 0) cands.push(x); });
     if (!cands.length) return Promise.resolve(null);
-    return Promise.all(cands.slice(0, 8).map(product)).then(function (list) {
-      list = list.filter(function (p) { return p && p.live && p.stock > 0 && (!light || c.weight + p.g <= MAXG); });
+    // بنجيب المنتجات ٣ ٣ (أقصى ٩)، ونقف أول ما نلاقي اقتراح مناسب، عشان ما نعملش طلبات كتير
+    var list = [], i = 0;
+    function more() {
+      var batch = cands.slice(i, i + 3); i += 3;
+      return Promise.all(batch.map(product)).then(function (got) {
+        got.forEach(function (p) { if (p && p.live && p.stock > 0 && (!light || c.weight + p.g <= MAXG)) list.push(p); });
+        var good = list.some(function (p) { return pairSet[p.id] || (fill && p.price >= left); });
+        return (good || i >= cands.length || i >= 9) ? choose() : more();
+      });
+    }
+    return more();
+    function choose() {
       if (!list.length) return null;
       if (fill) { var closes = list.filter(function (p) { return p.price >= left; }); if (closes.length) return { p: closes[0], closes: true, left: left, paired: !!pairSet[closes[0].id] }; }
       var paired = list.filter(function (p) { return pairSet[p.id]; });
@@ -116,28 +130,35 @@
       // منتج «يكمّل الفرق» من غير علاقة بالسلة: بس لو الفرق صغير (افتراضي ١٠٠ ريال)
       if (fill && left <= (S.nearGapMax || 100)) return { p: list[0], left: left, fill: true };
       return null;
-    });
+    }
   }
 
   /* ---------- الشكل ---------- */
   var css = '' +
-    '.ezzs{margin-top:10px;padding:10px 11px;border-radius:14px;background:var(--ezz-soft,#FFF4DC);border:1.5px solid var(--ezz-line,#E8D3B0);animation:ezzsIn .35s ease;transition:opacity .2s}' +
+    '.ezzs{margin-top:10px;padding-top:9px;border-top:1px solid var(--ezz-line,#E8D3B0);animation:ezzsIn .35s ease;transition:opacity .2s;text-align:right}' +
     '.ezzs.bye{opacity:0}' +
-    '.ezzs-h{font-size:12.5px;font-weight:800;color:var(--ezz-brand,#C15546);margin-bottom:7px}' +
-    '.ezzs-row{display:flex;align-items:center;gap:10px}' +
-    '.ezzs-row img{width:52px;height:52px;border-radius:12px;object-fit:contain;background:#fff;border:1.5px solid var(--ezz-line,#E8D3B0);flex:none;margin:0}' +
-    '.ezzs-i{flex:1;min-width:0;line-height:1.35}.ezzs-i b{font-size:13.5px;font-weight:700;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}' +
-    '.ezzs-i span{display:block;font-size:12.5px;color:#6d5a4c;font-weight:700;margin-top:1px}' +
-    '.ezzs-why{margin:8px 0 0;font-size:12.5px;line-height:1.6;color:#5c4a3d}' +
-    '.ezzs-act{display:flex;align-items:center;gap:10px;margin-top:9px}' +
-    '.ezzs-b{flex:1;border:0;border-radius:11px;padding:9px 12px;font-weight:800;font-size:13.5px;background:var(--ezz-ink,#2B1A12);color:var(--ezz-soft,#FFF4DC)!important;cursor:pointer;font-family:inherit;text-decoration:none!important;line-height:1.3;text-align:center}' +
-    '.ezzs-b.ok{background:var(--ezz-ok,#4FA36B);color:#fff!important}.ezzs-b[disabled]{opacity:.8;cursor:default}' +
-    '.ezzs-no{flex:none;border:0;background:none;color:#8a7563;font-size:12.5px;font-weight:700;text-decoration:underline;cursor:pointer;padding:6px 2px;font-family:inherit}' +
-    '.ezzs-bundle{display:block;margin-top:8px;font-size:12.5px;font-weight:700;color:var(--ezz-ink,#2B1A12)!important;background:#fff;border:1.5px solid var(--ezz-line,#E8D3B0);border-radius:10px;padding:6px 9px;text-decoration:none!important}' +
-    '.ezz-cartstrip .ezzs{background:#fff;margin-top:8px}.ezz-cartstrip .ezzs-row img{width:44px;height:44px}' +
+    '.ezzs-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}' +
+    '.ezzs-h{font-size:12px;font-weight:800;color:var(--ezz-brand,#C15546)}' +
+    '.ezzs .ezzs-no{border:0;background:none;color:#a08b79;font-size:11.5px;font-weight:700;cursor:pointer;padding:4px 0;font-family:inherit;line-height:1}' +
+    '.ezzs .ezzs-no:hover{color:var(--ezz-ink,#2B1A12)}' +
+    '.ezzs-row{display:flex;align-items:center;gap:9px}' +
+    '.ezzs-row img{width:40px;height:40px;border-radius:10px;object-fit:contain;background:#fff;box-shadow:0 0 0 1px var(--ezz-line,#E8D3B0);border:0;animation:none;flex:none;margin:0}' +
+    '.ezzs-i{flex:1;min-width:0;line-height:1.35}' +
+    '.ezzs-i b{display:block;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.ezzs-i span{display:block;font-size:12px;color:#6d5a4c;font-weight:700}' +
+    '.ezzs .ezzs-b{flex:none;display:inline-flex;align-items:center;gap:4px;border:1.5px solid var(--ezz-ink,#2B1A12);border-radius:99px;padding:5px 12px;margin:0;font-weight:800;font-size:12.5px;background:#fff!important;color:var(--ezz-ink,#2B1A12)!important;cursor:pointer;font-family:inherit;text-decoration:none!important;line-height:1.3;box-shadow:none}' +
+    '.ezzs .ezzs-b:hover{background:var(--ezz-ink,#2B1A12)!important;color:#fff!important}' +
+    '.ezzs .ezzs-b.ok{background:var(--ezz-ok,#4FA36B)!important;border-color:var(--ezz-ok,#4FA36B);color:#fff!important}.ezzs .ezzs-b[disabled]{opacity:.8;cursor:default}' +
+    '.ezzs-why{margin:6px 0 0;font-size:12px;line-height:1.55;color:#7a6656}' +
+    '.ezzs .ezzs-bundle{display:block;margin:8px 0 0;padding:0;background:none!important;border:0;border-radius:0;font-size:12px;font-weight:700;color:var(--ezz-brand,#C15546)!important;text-decoration:underline!important;text-underline-offset:3px;box-shadow:none}' +
+    '.ezzs-deal .ezzs-b{margin-top:8px}' +
+    '.ezz-cartstrip .ezzs{margin-top:9px}' +
     '@keyframes ezzsIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}';
 
   function recHtml(r, ctx, bundle) {
+    // تذكير العرض بيظهر لوحده: لو ظهر جنب اقتراح منتج تاني، العميل ممكن يفتكر إن المنتج ده داخل العرض
+    if (bundle) return '<div class="ezzs ezzs-deal"><div class="ezzs-top"><span class="ezzs-h">' + esc(TX.bundleTitle) + '</span></div>' +
+      '<p class="ezzs-why">' + esc(TX.bundle) + '</p><a class="ezzs-b" href="' + esc(bundle) + '" data-ezzs-bundle="1">' + esc(TX.bundleCta) + '</a></div>';
     var h = '';
     if (r) {
       var p = r.p, why = WHY[p.id] || (ctx === 'product' ? TX.whyPair : r.paired ? TX.whyCart : '');
@@ -147,12 +168,10 @@
       var btn = p.options
         ? '<a class="ezzs-b" href="' + esc(p.url) + '" data-ezzs-go="' + esc(p.id) + '">' + esc(TX.view) + '</a>'
         : '<button type="button" class="ezzs-b" data-ezzs-add="' + esc(p.id) + '">' + esc(TX.add) + '</button>';
-      h += '<div class="ezzs-h">' + esc(head) + '</div>' +
-        '<div class="ezzs-row">' + (p.img ? '<img alt="" src="' + esc(p.img) + '">' : '') + '<div class="ezzs-i"><b>' + esc(p.name) + '</b><span>' + money(p.price) + ' ر.س</span></div></div>' +
-        (why ? '<p class="ezzs-why">' + esc(why) + '</p>' : '') +
-        '<div class="ezzs-act">' + btn + '<button type="button" class="ezzs-no" data-ezzs-no="' + esc(p.id) + '">' + esc(TX.no) + '</button></div>';
+      h += '<div class="ezzs-top"><span class="ezzs-h">' + esc(head) + '</span><button type="button" class="ezzs-no" data-ezzs-no="' + esc(p.id) + '">' + esc(TX.no) + '</button></div>' +
+        '<div class="ezzs-row">' + (p.img ? '<img alt="" src="' + esc(p.img) + '">' : '') + '<div class="ezzs-i"><b title="' + esc(p.name) + '">' + esc(p.name) + '</b><span>' + money(p.price) + ' ر.س</span></div>' + btn + '</div>' +
+        (why ? '<p class="ezzs-why">' + esc(why) + '</p>' : '');
     }
-    if (bundle) h += '<a class="ezzs-bundle" href="' + esc(bundle) + '" data-ezzs-bundle="1">' + esc(TX.bundle) + '</a>';
     return h ? '<div class="ezzs">' + h + '</div>' : '';
   }
   function bundleLink(c) {
@@ -196,7 +215,7 @@
       readCart().then(function (c) {
         var heavy = c.weight > MAXG; if (heavy) heavyFix(c);
         return pick(c, ids(c), !heavy).then(function (r) {
-          insert(card, recHtml(r, 'cart', bundleLink(c)), tx, r ? (r.closes ? 'gap:' : 'pair:') + r.p.id : 'bundle');
+          insert(card, recHtml(r, 'cart', bundleLink(c)), tx, bundleLink(c) ? 'bundle' : r ? (r.closes ? 'gap:' : 'pair:') + r.p.id : '');
         });
       }).catch(function (e) { log('السلة', e); }).then(function () { busy = false; });
       return;
@@ -220,7 +239,7 @@
     stripBusy = true;
     readCart().then(function (c) {
       return pick(c, ids(c), c.weight <= MAXG).then(function (r) {
-        if (!inner.querySelector('.ezzs')) { var h = recHtml(r, 'strip', bundleLink(c)); if (h) { inner.insertAdjacentHTML('beforeend', h); track('rec_shown', 'strip:' + (r ? r.p.id : 'bundle')); } }
+        if (!inner.querySelector('.ezzs')) { var h = recHtml(r, 'strip', bundleLink(c)); if (h) { inner.insertAdjacentHTML('beforeend', h); track('rec_shown', 'strip:' + (bundleLink(c) ? 'bundle' : r ? r.p.id : '')); } }
       });
     }).catch(function (e) { log('السلة الجانبية', e); }).then(function () { stripBusy = false; });
   }
@@ -261,12 +280,8 @@
     var list = refused(); if (list.indexOf(id) < 0) list.push(id); sset('no', list);
     track('rec_dismiss', id);
     var box = btn.closest('.ezzs'); if (!box) return;
-    var bundle = box.querySelector('.ezzs-bundle');
     box.classList.add('bye');
-    setTimeout(function () {
-      if (bundle) { box.innerHTML = ''; box.appendChild(bundle); box.classList.remove('bye'); }
-      else if (box.parentNode) box.parentNode.removeChild(box);
-    }, 200);
+    setTimeout(function () { if (box.parentNode) box.parentNode.removeChild(box); }, 200);
   }
   function onClick(e) {
     var a = e.target.closest && e.target.closest('[data-ezzs-add],[data-ezzs-go],[data-ezzs-no],[data-ezzs-bundle]');
