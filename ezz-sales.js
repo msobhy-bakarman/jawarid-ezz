@@ -1,4 +1,4 @@
-/*! عز البيّاع — إضافة الاقتراحات لعز · v0.1
+/*! عز البيّاع — إضافة النصايح لعز · v0.2
     ملف منفصل: ما بيغيّرش ezz.js ولا إعداداته. بيقرا window.EZZ_CONFIG وwindow.EZZ_SALES.
     بيشتغل بس لو:
       - EZZ_SALES.enabled = true
@@ -33,23 +33,31 @@
   function norm(id) { return String(id == null ? '' : id).replace(/-/g, '').toLowerCase(); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function money(n) { n = Math.round(n * 100) / 100; return (n % 1 ? n.toFixed(2) : String(n)); }
+  function ss(k, d) { try { var x = sessionStorage.getItem('ezzs_' + k); return x == null ? d : JSON.parse(x); } catch (e) { return d; } }
+  function sset(k, x) { try { sessionStorage.setItem('ezzs_' + k, JSON.stringify(x)); } catch (e) { } }
 
   var GOAL = C.freeShippingAt || 250, MAXG = (S.maxWeightKg || 10) * 1000;
   var PAIRS = {}; Object.keys(S.pairs || {}).forEach(function (k) { PAIRS[norm(k)] = (S.pairs[k] || []).map(norm); });
+  var WHY = {}; Object.keys(S.reasons || {}).forEach(function (k) { WHY[norm(k)] = S.reasons[k]; });
   var FILL = (S.fillers || []).map(norm);
   var TX = Object.assign({
-    pairTitle: 'الناس اللي تاخذ هذا، تاخذ معه:',
-    cartPairTitle: 'يكمّل طلبك:',
-    closesGap: 'ضيفه، وطلبك يوصلك ببلاش 🚚',
-    nearGap: 'يقرّبك من الشحن المجاني',
-    add: 'ضيف', added: '✓ انضاف', view: 'شوفه',
-    freeNow: 'أبشر! الشحن علينا',
-    freeNowSub: 'سلتك عدّت حد الشحن المجاني.',
+    pairTitle: 'نصيحة من عز 💡',
+    cartPairTitle: 'نصيحة من عز 💡',
+    closesGap: 'باقي لك {left} ريال على الشحن المجاني 🚚',
+    nearGap: 'يقرّبك من الشحن المجاني 🚚',
+    whyPair: 'أغلب اللي أخذوا هذا المنتج، أخذوا معه هذا.',
+    whyCart: 'أغلب اللي طلبوا زي طلبك، أخذوا معه هذا.',
+    whyGap: 'ولو ضفته، شحن طلبك يصير علينا.',
+    add: 'ضيفه لسلتي', no: 'لا، شكرًا', view: 'شوفه', addedShort: '✓ في سلتك',
+    added: 'تم، حطّيته في سلتك 👌',
+    addedLeft: 'باقي لك {left} ريال والشحن علينا.',
+    addedFree: 'وشحن طلبك صار علينا 🎉',
+    addedHeavy: 'طلبك فوق {kg} كيلو، فالشحن بالسعر العادي.',
     heavy: 'طلبك أثقل من {kg} كيلو',
     heavySub: 'الشحن المجاني يشمل الطلبات لحد {kg} كيلو، وطلبك يتشحن بالسعر العادي. لو للمشروع، أطلع لك سعر جملة.',
     bundle: '🎁 ضيف قطعة كمان من المحاصيل المختارة، والثالثة هدية علينا'
   }, S.texts || {});
-  function t(s) { return String(s || '').replace(/\{kg\}/g, MAXG / 1000); }
+  function t(s, left) { return String(s || '').replace(/\{kg\}/g, MAXG / 1000).replace(/\{left\}/g, left != null ? Math.ceil(left) : ''); }
 
   /* ---------- قراءة السلة والمنتجات من زد ---------- */
   function readCart() {
@@ -84,50 +92,65 @@
     return cache[id];
   }
 
+  /* ---------- العميل قال «لا، شكرًا» ---------- */
+  // المنتج اللي رفضه ما يتقترحش تاني في الزيارة، ولو رفض مرتين عز يبطّل يقترح لحد الزيارة الجاية
+  function refused() { return ss('no', []); }
+  function stopped() { return refused().length >= (S.maxRefusals || 2); }
+
   /* ---------- اختيار الاقتراح ---------- */
   // base = منتجات بندوّر على اللي بيتشال معاها · useFill = نكمّل بمنتجات الشحن المجاني لو فيه فرق
   function pick(c, base, useFill) {
-    var inCart = {}; c.items.forEach(function (i) { inCart[i.id] = 1; });
+    if (stopped()) return Promise.resolve(null);
+    var skip = {}; c.items.forEach(function (i) { skip[i.id] = 1; }); refused().forEach(function (x) { skip[x] = 1; });
     var left = GOAL - c.total, light = c.weight <= MAXG, fill = useFill && left > 0 && light;
     var cands = [], pairSet = {};
-    base.forEach(function (b) { (PAIRS[b] || []).forEach(function (x) { if (!inCart[x] && base.indexOf(x) < 0 && cands.indexOf(x) < 0) { cands.push(x); pairSet[x] = 1; } }); });
-    if (fill) FILL.forEach(function (x) { if (!inCart[x] && cands.indexOf(x) < 0) cands.push(x); });
+    base.forEach(function (b) { (PAIRS[b] || []).forEach(function (x) { if (!skip[x] && base.indexOf(x) < 0 && cands.indexOf(x) < 0) { cands.push(x); pairSet[x] = 1; } }); });
+    if (fill) FILL.forEach(function (x) { if (!skip[x] && cands.indexOf(x) < 0) cands.push(x); });
     if (!cands.length) return Promise.resolve(null);
     return Promise.all(cands.slice(0, 8).map(product)).then(function (list) {
       list = list.filter(function (p) { return p && p.live && p.stock > 0 && (!light || c.weight + p.g <= MAXG); });
       if (!list.length) return null;
-      if (fill) { var closes = list.filter(function (p) { return p.price >= left; }); if (closes.length) return { p: closes[0], closes: true, left: left }; }
+      if (fill) { var closes = list.filter(function (p) { return p.price >= left; }); if (closes.length) return { p: closes[0], closes: true, left: left, paired: !!pairSet[closes[0].id] }; }
       var paired = list.filter(function (p) { return pairSet[p.id]; });
-      if (paired.length) return { p: paired[0], closes: false, left: left };
+      if (paired.length) return { p: paired[0], left: left, paired: true };
       // منتج «يكمّل الفرق» من غير علاقة بالسلة: بس لو الفرق صغير (افتراضي ١٠٠ ريال)
-      if (fill && left <= (S.nearGapMax || 100)) return { p: list[0], closes: false, left: left, fill: true };
+      if (fill && left <= (S.nearGapMax || 100)) return { p: list[0], left: left, fill: true };
       return null;
     });
   }
 
   /* ---------- الشكل ---------- */
   var css = '' +
-    '.ezzs{margin-top:10px;padding-top:9px;border-top:1.5px dashed var(--ezz-line,#E8D3B0);animation:ezzsIn .35s ease}' +
-    '.ezzs-h{font-size:12.5px;font-weight:800;color:var(--ezz-brand,#C15546);margin-bottom:6px}' +
-    '.ezzs-row{display:flex;align-items:center;gap:9px}' +
-    '.ezzs-row img{width:46px;height:46px;border-radius:10px;object-fit:contain;background:#fff;border:1.5px solid var(--ezz-line,#E8D3B0);flex:none;margin:0}' +
-    '.ezzs-i{flex:1;min-width:0;line-height:1.35}.ezzs-i b{display:block;font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}' +
-    '.ezzs-i span{font-size:12.5px;color:#6d5a4c;font-weight:700}' +
-    '.ezzs-b{flex:none;border:0;border-radius:10px;padding:8px 13px;font-weight:800;font-size:13.5px;background:var(--ezz-ink,#2B1A12);color:var(--ezz-soft,#FFF4DC)!important;cursor:pointer;font-family:inherit;text-decoration:none!important;line-height:1.3}' +
-    '.ezzs-b.ok{background:var(--ezz-ok,#4FA36B);color:#fff!important}.ezzs-b[disabled]{opacity:.75;cursor:default}' +
-    '.ezzs-bundle{display:block;margin-top:8px;font-size:12.5px;font-weight:700;color:var(--ezz-ink,#2B1A12)!important;background:var(--ezz-soft,#FFF4DC);border:1.5px solid var(--ezz-line,#E8D3B0);border-radius:10px;padding:6px 9px;text-decoration:none!important}' +
-    '.ezz-cartstrip .ezzs{margin-top:8px;padding-top:8px}.ezz-cartstrip .ezzs-row img{width:40px;height:40px}' +
+    '.ezzs{margin-top:10px;padding:10px 11px;border-radius:14px;background:var(--ezz-soft,#FFF4DC);border:1.5px solid var(--ezz-line,#E8D3B0);animation:ezzsIn .35s ease;transition:opacity .2s}' +
+    '.ezzs.bye{opacity:0}' +
+    '.ezzs-h{font-size:12.5px;font-weight:800;color:var(--ezz-brand,#C15546);margin-bottom:7px}' +
+    '.ezzs-row{display:flex;align-items:center;gap:10px}' +
+    '.ezzs-row img{width:52px;height:52px;border-radius:12px;object-fit:contain;background:#fff;border:1.5px solid var(--ezz-line,#E8D3B0);flex:none;margin:0}' +
+    '.ezzs-i{flex:1;min-width:0;line-height:1.35}.ezzs-i b{font-size:13.5px;font-weight:700;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}' +
+    '.ezzs-i span{display:block;font-size:12.5px;color:#6d5a4c;font-weight:700;margin-top:1px}' +
+    '.ezzs-why{margin:8px 0 0;font-size:12.5px;line-height:1.6;color:#5c4a3d}' +
+    '.ezzs-act{display:flex;align-items:center;gap:10px;margin-top:9px}' +
+    '.ezzs-b{flex:1;border:0;border-radius:11px;padding:9px 12px;font-weight:800;font-size:13.5px;background:var(--ezz-ink,#2B1A12);color:var(--ezz-soft,#FFF4DC)!important;cursor:pointer;font-family:inherit;text-decoration:none!important;line-height:1.3;text-align:center}' +
+    '.ezzs-b.ok{background:var(--ezz-ok,#4FA36B);color:#fff!important}.ezzs-b[disabled]{opacity:.8;cursor:default}' +
+    '.ezzs-no{flex:none;border:0;background:none;color:#8a7563;font-size:12.5px;font-weight:700;text-decoration:underline;cursor:pointer;padding:6px 2px;font-family:inherit}' +
+    '.ezzs-bundle{display:block;margin-top:8px;font-size:12.5px;font-weight:700;color:var(--ezz-ink,#2B1A12)!important;background:#fff;border:1.5px solid var(--ezz-line,#E8D3B0);border-radius:10px;padding:6px 9px;text-decoration:none!important}' +
+    '.ezz-cartstrip .ezzs{background:#fff;margin-top:8px}.ezz-cartstrip .ezzs-row img{width:44px;height:44px}' +
     '@keyframes ezzsIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}';
 
-  function recHtml(r, title, bundle) {
+  function recHtml(r, ctx, bundle) {
     var h = '';
     if (r) {
-      var p = r.p, head = r.closes ? TX.closesGap : (r.fill ? TX.nearGap : title);
+      var p = r.p, why = WHY[p.id] || (ctx === 'product' ? TX.whyPair : r.paired ? TX.whyCart : '');
+      if (r.closes) why = (why ? why + ' ' : '') + TX.whyGap;
+      // في كارت عز الرسالة نفسها فيها «باقي لك X ريال»، فالعنوان هنا ما يكررهاش
+      var head = ctx === 'product' ? TX.pairTitle : (ctx === 'strip' && r.closes) ? t(TX.closesGap, r.left) : (ctx === 'strip' && r.fill) ? TX.nearGap : TX.cartPairTitle;
       var btn = p.options
         ? '<a class="ezzs-b" href="' + esc(p.url) + '" data-ezzs-go="' + esc(p.id) + '">' + esc(TX.view) + '</a>'
         : '<button type="button" class="ezzs-b" data-ezzs-add="' + esc(p.id) + '">' + esc(TX.add) + '</button>';
-      h += '<div class="ezzs-h">' + esc(head) + '</div><div class="ezzs-row">' + (p.img ? '<img alt="" src="' + esc(p.img) + '">' : '') +
-        '<div class="ezzs-i"><b>' + esc(p.name) + '</b><span>' + money(p.price) + ' ر.س</span></div>' + btn + '</div>';
+      h += '<div class="ezzs-h">' + esc(head) + '</div>' +
+        '<div class="ezzs-row">' + (p.img ? '<img alt="" src="' + esc(p.img) + '">' : '') + '<div class="ezzs-i"><b>' + esc(p.name) + '</b><span>' + money(p.price) + ' ر.س</span></div></div>' +
+        (why ? '<p class="ezzs-why">' + esc(why) + '</p>' : '') +
+        '<div class="ezzs-act">' + btn + '<button type="button" class="ezzs-no" data-ezzs-no="' + esc(p.id) + '">' + esc(TX.no) + '</button></div>';
     }
     if (bundle) h += '<a class="ezzs-bundle" href="' + esc(bundle) + '" data-ezzs-bundle="1">' + esc(TX.bundle) + '</a>';
     return h ? '<div class="ezzs">' + h + '</div>' : '';
@@ -141,18 +164,6 @@
     return units % 2 === 1 ? (B.url || '/') : null;
   }
 
-  /* ---------- تحديث شريط الشحن في كارت عز بعد الإضافة ---------- */
-  function refreshProgress(c) {
-    if (!card) return;
-    var pr = card.querySelector('.ezz-progress'); if (!pr) return;
-    if (c.weight > MAXG) return heavyFix(c);
-    var i = pr.querySelector('i'), sm = pr.querySelector('small');
-    if (i) i.style.width = Math.min(100, c.total / GOAL * 100) + '%';
-    if (c.total >= GOAL) {
-      if (sm) sm.textContent = 'وصلت للشحن المجاني ✓';
-      var tx = card.querySelector('.ezz-text'); if (tx) tx.innerHTML = esc(TX.freeNow) + '<small>' + esc(TX.freeNowSub) + '</small>';
-    } else if (sm) sm.textContent = c.total.toFixed(2) + ' من ' + GOAL + ' ريال';
-  }
   // عز الأساسي بيقول «والشحن علينا» حتى لو السلة فوق حد الوزن. هنا بنصحّحها.
   function heavyFix(c) {
     var tx = card && card.querySelector('.ezz-text'), pr = card && card.querySelector('.ezz-progress');
@@ -163,7 +174,7 @@
   }
 
   /* ---------- الحقن في كارت عز ---------- */
-  var card, busy = false, lastEngage = 0, xAt = 0, prodDone = '', holdT = null;
+  var card, busy = false, lastEngage = 0, xAt = 0, prodDone = '', holdT = null, quietUntil = 0;
   var path = decodeURIComponent(location.pathname);
   function productId() {
     var mt = document.querySelector('meta[property="product:retailer_item_id"]');
@@ -175,16 +186,17 @@
     where.insertAdjacentHTML('beforeend', html);
     track('rec_shown', what);
   }
+  function ids(c) { return c.items.map(function (i) { return i.id; }); }
   function scan() {
-    if (!card || busy || !card.classList.contains('on') || card.querySelector('.ezzs')) return;
+    if (!card || busy || Date.now() < quietUntil || !card.classList.contains('on') || card.querySelector('.ezzs')) return;
     var tx = card.querySelector('.ezz-text');
     if (!tx || tx.querySelector('.ezz-typing') || card.querySelector('.ezz-menu,.ezz-slide')) return;
     if (card.querySelector('.ezz-progress')) {
       busy = true;
       readCart().then(function (c) {
-        if (c.weight > MAXG) { heavyFix(c); return pick(c, c.items.map(function (i) { return i.id; }), false).then(function (r) { insert(card, recHtml(r, TX.cartPairTitle, bundleLink(c)), tx, r ? r.p.id : 'bundle'); }); }
-        return pick(c, c.items.map(function (i) { return i.id; }), true).then(function (r) {
-          insert(card, recHtml(r, TX.cartPairTitle, bundleLink(c)), tx, r ? (r.closes ? 'gap:' : 'pair:') + r.p.id : 'bundle');
+        var heavy = c.weight > MAXG; if (heavy) heavyFix(c);
+        return pick(c, ids(c), !heavy).then(function (r) {
+          insert(card, recHtml(r, 'cart', bundleLink(c)), tx, r ? (r.closes ? 'gap:' : 'pair:') + r.p.id : 'bundle');
         });
       }).catch(function (e) { log('السلة', e); }).then(function () { busy = false; });
       return;
@@ -193,11 +205,11 @@
       var pid = productId(); if (!pid || !PAIRS[pid]) { prodDone = path; return; }
       busy = true;
       readCart().catch(function () { return { total: 0, weight: 0, items: [] }; }).then(function (c) {
-        return pick(c, [pid], false).then(function (r) { if (r) { prodDone = path; insert(card, recHtml(r, TX.pairTitle), tx, 'product:' + r.p.id); } });
+        return pick(c, [pid], false).then(function (r) { if (r) { prodDone = path; insert(card, recHtml(r, 'product'), tx, 'product:' + r.p.id); } });
       }).catch(function (e) { log('صفحة المنتج', e); }).then(function () { busy = false; });
     }
   }
-  // السلة الجانبية: سطر اقتراح تحت رسالة عز، بعد ما عز يخلّص رسم رسالته
+  // السلة الجانبية: اقتراح تحت رسالة عز، بعد ما عز يخلّص رسم رسالته
   var stripSeen = 0, stripBusy = false;
   function scanStrip() {
     var st = document.querySelector('.block-side-cart.show .ezz-cartstrip');
@@ -207,33 +219,61 @@
     var inner = st.lastElementChild; if (!inner) return;
     stripBusy = true;
     readCart().then(function (c) {
-      return pick(c, c.items.map(function (i) { return i.id; }), true).then(function (r) {
-        if (!inner.querySelector('.ezzs')) { var h = recHtml(r, TX.cartPairTitle, bundleLink(c)); if (h) { inner.insertAdjacentHTML('beforeend', h); track('rec_shown', 'strip:' + (r ? r.p.id : 'bundle')); } }
+      return pick(c, ids(c), c.weight <= MAXG).then(function (r) {
+        if (!inner.querySelector('.ezzs')) { var h = recHtml(r, 'strip', bundleLink(c)); if (h) { inner.insertAdjacentHTML('beforeend', h); track('rec_shown', 'strip:' + (r ? r.p.id : 'bundle')); } }
       });
     }).catch(function (e) { log('السلة الجانبية', e); }).then(function () { stripBusy = false; });
   }
 
   /* ---------- الإضافة للسلة ---------- */
+  // بعد الإضافة لازم الثيم يحدّث عدّاد السلة والسلة الجانبية. S.afterAdd بيتحدد حسب الثيم.
+  function refreshTheme(id) {
+    if (typeof S.afterAdd === 'function') { try { S.afterAdd(id); } catch (e) { log('afterAdd', e); } }
+    else {
+      // ثيم شوفاي: نمسح نسخة السلة المحفوظة عنده، وبعدين نخليه يجيب السلة من جديد (بيحدّث العدّاد والسلة الجانبية)
+      try { if (typeof window.themeCartInvalidate === 'function') window.themeCartInvalidate(); } catch (e) { log('themeCartInvalidate', e); }
+      try { if (typeof window.fetchCart === 'function') { var r = window.fetchCart(); if (r && r.catch) r.catch(function (e) { log('fetchCart', e); }); } } catch (e) { log('fetchCart', e); }
+    }
+    try { if (zid.cart.refetchCartAPI) zid.cart.refetchCartAPI(); } catch (e) { }
+    try { document.dispatchEvent(new CustomEvent('ezz:cart-added', { detail: { product_id: id } })); } catch (e) { }
+  }
   function add(id, btn) {
+    var inCard = card.contains(btn);
     btn.disabled = true; btn.textContent = '…';
     Promise.resolve().then(function () { return zid.cart.addProduct({ product_id: id, quantity: 1 }); }).then(function (r) {
       if (r && (r.status === 'error' || r.success === false)) throw r;
-      btn.textContent = TX.added; btn.classList.add('ok');
       track('rec_add', id);
-      try { if (zid.cart.refetchCartAPI) zid.cart.refetchCartAPI(); } catch (e) { }
-      try { document.dispatchEvent(new CustomEvent('ezz:cart-added', { detail: { product_id: id } })); } catch (e) { }
-      lastEngage = Date.now();
-      return readCart().then(refreshProgress);
+      refreshTheme(id);
+      quietUntil = Date.now() + 30000;   // عز ما يقترحش حاجة تانية على طول بعد الإضافة
+      return readCart().then(function (c) {
+        if (!inCard || !window.Ezz || !Ezz.say) { btn.textContent = TX.addedShort; btn.classList.add('ok'); return; }
+        var left = GOAL - c.total, heavy = c.weight > MAXG;
+        var m = { pose: 'thumbs', text: TX.added, sub: heavy ? t(TX.addedHeavy) : left > 0 ? t(TX.addedLeft, left) : TX.addedFree, ms: 6500 };
+        if (!heavy) m.progress = { now: Math.min(c.total, GOAL), goal: GOAL, note: left > 0 ? c.total.toFixed(2) + ' من ' + GOAL + ' ريال' : 'وصلت للشحن المجاني ✓' };
+        Ezz.say(m);
+      });
     }).catch(function (e) {
       log('ما قدرتش أضيف، هودّيه لصفحة المنتج', e);
       product(id).then(function (p) { location.href = p ? p.url : '/products/' + id; });
     });
   }
+  function refuse(id, btn) {
+    var list = refused(); if (list.indexOf(id) < 0) list.push(id); sset('no', list);
+    track('rec_dismiss', id);
+    var box = btn.closest('.ezzs'); if (!box) return;
+    var bundle = box.querySelector('.ezzs-bundle');
+    box.classList.add('bye');
+    setTimeout(function () {
+      if (bundle) { box.innerHTML = ''; box.appendChild(bundle); box.classList.remove('bye'); }
+      else if (box.parentNode) box.parentNode.removeChild(box);
+    }, 200);
+  }
   function onClick(e) {
-    var a = e.target.closest && e.target.closest('[data-ezzs-add],[data-ezzs-go],[data-ezzs-bundle]');
+    var a = e.target.closest && e.target.closest('[data-ezzs-add],[data-ezzs-go],[data-ezzs-no],[data-ezzs-bundle]');
     if (!a) return;
     lastEngage = Date.now();
     if (a.dataset.ezzsAdd) { e.preventDefault(); e.stopPropagation(); if (!a.disabled) add(a.dataset.ezzsAdd, a); }
+    else if (a.dataset.ezzsNo) { e.preventDefault(); e.stopPropagation(); refuse(a.dataset.ezzsNo, a); }
     else if (a.dataset.ezzsGo) track('rec_open', a.dataset.ezzsGo);
     else track('bundle_nudge', 'click');
   }
@@ -270,7 +310,6 @@
     document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.ezz-cartstrip')) onClick(e); }, true);
     setInterval(function () { if (document.visibilityState === 'visible') scanStrip(); }, 900);
     log('شغّال ✓', { حد_الشحن: GOAL, حد_الوزن_كجم: MAXG / 1000, منتجات_ليها_اقتراحات: Object.keys(PAIRS).length });
-    if (beta) zid.products.get(Object.keys(PAIRS)[0] || '').then(function (r) { log('اختبار قراءة منتج ✓', r); }, function (e) { log('اختبار قراءة منتج ✗', e); });
   }
   var tries = 0;
   (function wait() {
