@@ -17,19 +17,35 @@
     var qm = /[?&]ezz=(beta|nobeta)/.exec(location.search);
     if (qm) sessionStorage.setItem('ezzs_beta', qm[1] === 'beta' ? '1' : '0');
     beta = sessionStorage.getItem('ezzs_beta') === '1';
+    // كل زائر بياخد مجموعة ثابتة على جهازه: on (يشوف الإضافة) أو off (عز الحالي بس، للمقارنة).
+    // فريق جوارد اللي بيجرّب بـ ?ezz=beta بيتسجّل beta، عشان ما يدخلش في الأرقام.
+    var v = 'beta';
     if (beta) on = true;
     else if (typeof S.rollout === 'number' && S.rollout > 0) {
-      var v = localStorage.getItem('ezzs_v');
-      if (v !== 'on' && v !== 'off') { v = Math.random() * 100 < S.rollout ? 'on' : 'off'; localStorage.setItem('ezzs_v', v); }
+      // المجموعة محفوظة مع النسبة اللي اتحسبت عليها: لو النسبة اتغيّرت (مثلًا من 50 لـ 100) الزائر بياخد مجموعة جديدة
+      var saved = localStorage.getItem('ezzs_v'), parts = (saved || '').split(':');
+      v = parts[0]; var at = +parts[1];
+      if ((v !== 'on' && v !== 'off') || at !== S.rollout) { v = S.rollout >= 100 || Math.random() * 100 < S.rollout ? 'on' : 'off'; localStorage.setItem('ezzs_v', v + ':' + S.rollout); }
       on = v === 'on';
+    } else v = '';
+    if (v) {
       (window.dataLayer = window.dataLayer || []).push({ event: 'ezz_variant', ezz_variant: v });
       try { if (window.gtag) gtag('set', 'user_properties', { ezz_variant: v }); } catch (e) { }
+      // Clarity: نفس المجموعة، عشان نفلتر تسجيلات الجلسات بيها
+      (function tagClarity(n) { try { if (window.clarity) return clarity('set', 'ezz_variant', v); } catch (e) { } if (n < 10) setTimeout(function () { tagClarity(n + 1); }, 1000); })(0);
     }
   } catch (e) { }
   if (!on) return;
 
   function log() { if (beta) try { console.log.apply(console, ['[عز البيّاع]'].concat([].slice.call(arguments))); } catch (e) { } }
   function track(a, msg) { try { if (window.Ezz && Ezz.track) Ezz.track(a, msg); } catch (e) { } }
+  // قيمة اللي عز ضافه للسلة بالريال، عشان GA4 يجمعها (مقياس «إيرادات عز»)
+  function trackValue(a, value, items) {
+    try {
+      (window.dataLayer = window.dataLayer || []).push({ event: 'ezz_value', ezz_action: a, value: Math.round(value * 100) / 100, currency: 'SAR', ezz_items: items || '' });
+      if (window.gtag) gtag('event', 'ezz_' + a + '_value', { value: Math.round(value * 100) / 100, currency: 'SAR' });
+    } catch (e) { }
+  }
   function norm(id) { return String(id == null ? '' : id).replace(/-/g, '').toLowerCase(); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function money(n) { n = Math.round(n * 100) / 100; return (n % 1 ? n.toFixed(2) : String(n)); }
@@ -325,6 +341,7 @@
       return pr.then(function () { return zid.cart.addProduct({ product_id: l.p.id, quantity: l.qty }); }).then(function (r) { if (!(r && (r.status === 'error' || r.success === false))) ok++; }, function (e) { log('إضافة', l.p.id, e); });
     }, Promise.resolve()).then(function () {
       track('quiz_add_all', ok + '/' + list.length);
+      trackValue('quiz_add', list.reduce(function (s, l) { return s + l.p.price * l.qty; }, 0), list.map(function (l) { return l.p.id; }).join(','));
       refreshTheme('quiz');
       return readCart();
     }).then(function (c) {
@@ -477,6 +494,7 @@
       if (r && (r.status === 'error' || r.success === false)) throw r;
       btn.textContent = '✓'; btn.classList.add('ok'); btn.setAttribute('aria-label', 'انضاف للسلة');
       track('rec_add', id);
+      product(id).then(function (p) { if (p) trackValue('rec_add', p.price, id); });
       refreshTheme(id);
       lastEngage = Date.now();
       return readCart().then(function (c) { if (inCard) afterAddCard(c); });
