@@ -1,4 +1,4 @@
-/*! عز — شخصية جوارد التفاعلية · v1.0
+/*! عز — شخصية جوارد التفاعلية · v1.1
     محرك عز: مش محتاج تعديل. كل النصوص والعروض في EZZ_CONFIG.
     يعتمد على window.EZZ_CONFIG، وعلى window.EZZ_ASSETS (اختياري) أو EZZ_CONFIG.assets كرابط للصور. */
 (function () {
@@ -222,9 +222,16 @@
       '<div class="ezz-nav"><div class="ezz-dots">' + list.map(function (o, k) { return '<i data-slide="' + k + '"' + (k ? '' : ' class="on"') + '></i>'; }).join('') + '</div>' +
       '<div class="ezz-arrows"><button data-nav="-1" aria-label="العرض السابق">›</button><button data-nav="1" aria-label="العرض التالي">‹</button></div></div>';
   }
+  var sayN = 0;
   function say(m, auto, extra) {
     if (!m || !root) return false;
     if (root.classList.contains('min')) { if (auto) root.classList.add('has-badge'); return false; }
+    // إضافة (زي عز البيّاع) ممكن تطلب من عز يستنى: العميل في نص حاجة جوه الكارت. الرسالة بتتأجل (لحد ~٤٠ ثانية) مش بتتلغي.
+    if (typeof window.__ezzHold === 'function') {
+      var hold = false; try { hold = window.__ezzHold(m, !!auto); } catch (e) { }
+      if (hold === 'drop') return false;
+      if (hold) { var n = (m.__held || 0) + 1; if (n <= 8) setTimeout(function () { say(Object.assign({}, m, { __held: n }), auto, extra); }, 5000); return false; }
+    }
     if (auto) {
       if (overlayHint() && overlayOpen()) return false;
       if (m.id && seen.indexOf(m.id) > -1) return false;
@@ -247,12 +254,16 @@
       '<div class="ezz-foot"><span>بنرد عادةً خلال دقائق</span><button data-act="minimize">أخفي عز</button></div>' : '';
     card.innerHTML = '<button class="ezz-x" aria-label="إغلاق">×</button><div class="ezz-name"><i></i>عز · من فريق جوارد</div>' +
       '<div class="ezz-text"><span class="ezz-typing"><span></span><span></span><span></span></span></div>';
+    // كل رسالة ليها رقم: لو رسالة جديدة جت قبل ما القديمة تخلّص كتابة، القديمة ما تكتبش فوق الجديدة
+    var my = ++sayN;
+    card.setAttribute('data-ezz-id', m.id || ''); card.setAttribute('data-ezz-auto', auto ? '1' : '0');
     clearTimeout(cardT); card.style.display = ''; void card.offsetWidth;
     card.classList.add('on'); root.classList.remove('has-badge');
     if (m.slides && m.slides.length > 1) {
       var list = m.slides;
       setTimeout(function () {
-        var tx = card.querySelector('.ezz-text'); tx.parentNode.removeChild(tx);
+        if (my !== sayN) return;
+        var tx = card.querySelector('.ezz-text'); if (!tx) return; tx.parentNode.removeChild(tx);
         card.insertAdjacentHTML('beforeend', slidesHtml(list));
         slideList = list; slideI = 0; slidePaused = false; track('offer_view', list[0].id);
         slideT = setInterval(function () { if (!slidePaused) goSlide(slideI + 1); }, m.every || 5500);
@@ -263,6 +274,7 @@
       return true;
     }
     setTimeout(function () {
+      if (my !== sayN || !card.querySelector('.ezz-text')) return;
       card.querySelector('.ezz-text').innerHTML = esc(fill(m.text, extra)) + (m.sub ? '<small>' + esc(fill(m.sub, extra)) + '</small>' : '');
       card.insertAdjacentHTML('beforeend', prog + ctas + menu);
       if (m.progress) setTimeout(function () { var i = card.querySelector('.ezz-progress i'); if (i) i.style.width = Math.min(100, m.progress.now / m.progress.goal * 100) + '%'; }, 60);
