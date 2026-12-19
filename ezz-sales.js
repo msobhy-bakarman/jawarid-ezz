@@ -1,4 +1,4 @@
-/*! عز البيّاع — إضافة النصايح لعز · v0.5
+/*! عز البيّاع — إضافة النصايح لعز · v0.6
     ملف منفصل: ما بيغيّرش ezz.js ولا إعداداته. بيقرا window.EZZ_CONFIG وwindow.EZZ_SALES.
     بيشتغل بس لو:
       - EZZ_SALES.enabled = true
@@ -373,6 +373,8 @@
     '.ezzs .ezzs-all[disabled]{opacity:.8;cursor:default}' +
     '.ezzs .ezzs-back{display:block;margin:7px auto 0;border:0;background:none;color:#8a7563;font-size:12px;font-weight:700;text-decoration:underline;cursor:pointer;font-family:inherit;padding:2px;box-shadow:none}' +
     '.ezzs-note{display:inline-block;margin-top:7px;font-size:12px;font-weight:800;line-height:1.5;color:#a8432c;background:#fff0ea;border-radius:8px;padding:3px 9px}' +
+    // موبايل: سطور سلة «جهّزلي طلبي» أصغر (v0.6)
+    '@media(max-width:767px){.ezzs{margin-top:8px;padding-top:7px}.ezzs-r{padding:3px 0;gap:7px}.ezzs-r img{width:30px;height:30px;border-radius:7px}.ezzs-r b{-webkit-line-clamp:1;font-size:11.5px}.ezzs-r span{font-size:11.5px}.ezzs-sum{margin-top:6px;font-size:13px}.ezzs .ezzs-all{padding:9px;margin-top:7px}.ezzs .ezzs-ch{padding:8px;font-size:12.5px}.ezz-card:has(.ezzs-r) .ezz-text small{display:none}}' +
     '@keyframes ezzsIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}';
 
   function recHtml(r) {

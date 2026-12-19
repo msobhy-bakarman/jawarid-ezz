@@ -1,4 +1,4 @@
-/*! عز — شخصية جوارد التفاعلية · v1.1
+/*! عز — شخصية جوارد التفاعلية · v1.2
     محرك عز: مش محتاج تعديل. كل النصوص والعروض في EZZ_CONFIG.
     يعتمد على window.EZZ_CONFIG، وعلى window.EZZ_ASSETS (اختياري) أو EZZ_CONFIG.assets كرابط للصور. */
 (function () {
@@ -131,6 +131,8 @@
     '.ezz-dots i.on{width:18px;background:var(--ezz-brand,#C15546)}' +
     '.ezz-arrows{display:flex;gap:6px}.ezz-arrows button{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--ezz-line,#E8D3B0);background:#fff;color:var(--ezz-ink,#2B1A12);font-weight:800;line-height:1;padding:0;cursor:pointer;font-family:inherit}' +
     '.ezz-arrows button:hover{border-color:var(--ezz-brand,#C15546)}' +
+    // موبايل: قايمة عمودين، وأي كارت ما يطلعش أطول من الشاشة (v1.2)
+    '@media(max-width:767px){.ezz-card{max-height:calc(100vh - 110px - var(--ezz-w)*1.5);max-height:calc(100dvh - 100px - var(--ezz-w)*1.5);overflow-y:auto;overscroll-behavior:contain;padding:10px 12px}.ezz-text{font-size:14.5px;line-height:1.5}.ezz-text small{font-size:12.5px}.ezz-menu{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:7px}.ezz-menu button{padding:8px;font-size:12.5px;line-height:1.3;border-radius:10px;gap:5px;min-height:40px}.ezz-menu button:first-child:nth-last-child(odd){grid-column:1/-1}.ezz-menu em{font-size:15px}.ezz-foot{margin-top:6px}}' +
     (C.hideThemeWhatsapp ? '.whatsapp-icon{display:none!important}' : '') +
     (C.hideLoyaltyButton ? '.loyalty_button_footer{display:none!important}' : '') +
     '@keyframes ezzB{0%,100%{transform:scale(1,1)}50%{transform:scale(1.006,1.012)}}' +
