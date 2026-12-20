@@ -920,7 +920,8 @@
     card.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.ezz-x')) xAt = Date.now(); }, true);
     ['pointerover', 'touchstart', 'focusin'].forEach(function (ev) { card.addEventListener(ev, engaged, { passive: true }); });
     document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.ezz-cartstrip')) onClick(e); }, true);
-    setInterval(function () { if (document.visibilityState === 'visible') scanStrip(); }, 900);
+    // v0.10: كل ٠.٣٥ ثانية بس بيبص هل السلة الجانبية مفتوحة (سؤال واحد للصفحة)، والشغل الحقيقي بيحصل وهي مفتوحة بس
+    setInterval(function () { if (document.visibilityState === 'visible' && document.querySelector('.block-side-cart.show')) scanStrip(); else if (stripSeen) scanStrip(); }, 350);
     // أي رابط في المتجر بـ href="#ezz-quiz" (مثلًا بانر «خلّ عز يجهّز طلبك») بيفتح «جهّزلي طلبي»
     document.addEventListener('click', function (e) {
       var a = e.target.closest && e.target.closest('a[href$="#ezz-quiz"]');
