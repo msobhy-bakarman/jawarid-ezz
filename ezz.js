@@ -265,7 +265,7 @@
     track('offer_view', slideList[slideI].id);
   }
   function slidesHtml(list) {
-    return '<span class="ezz-chip">' + list.length + ' عروض لك</span>' +
+    return '<span class="ezz-chip">' + (list.length === 2 ? 'عرضين لك' : list.length + ' عروض لك') + '</span>' +
       list.map(function (o, k) {
         return '<div class="ezz-slide' + (k ? '' : ' on') + '"><div class="ezz-text">' + esc(o.text) + (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + '</div>' + ctasHtml(o) + '</div>';
       }).join('') +
@@ -342,7 +342,7 @@
   function showPeek(m, extra, auto) {
     close(); pose(m.pose); root.classList.remove('hook');
     var many = m.slides && m.slides.length > 1;
-    var head = many ? '🎁 عندي ' + m.slides.length + ' عروض لك' : fill(m.text, extra);
+    var head = many ? (m.slides.length === 2 ? '🎁 عندي عرضين لك' : '🎁 عندي ' + m.slides.length + ' عروض لك') : fill(m.text, extra);
     var more = many || m.sub || m.cta || m.wa || m.act || m.progress || /^p:/.test(m.id || '');
     peekMsg = { m: m, extra: extra };
     peekEl.innerHTML = '<b>' + esc(head) + '</b>' + (more ? '<small>' + esc(C.peekHint || 'اضغط وأقولك ›') + '</small>' : '');
@@ -652,7 +652,7 @@
   // v1.4 · رمشة كل ٣–٦ ثواني (وأحيانًا رمشتين). بتشتغل بس لما الصفحة ظاهرة وعز ظاهر، ومجرد class بيتشال ويتحط
   /* ---------- v1.5 · الطُعم: سبب واضح للضغط على عز ---------- */
   // بيظهر بعد ما الترحيب/الفقاعة تخلص، ويختفي وكارت عز مفتوح. بيهزّ نفسه هزة خفيفة كل ١٥ ثانية (٣ مرات بالكتير في الصفحة).
-  var HT = Object.assign({ ship: '🚚 باقي {left} ريال وتشحن ببلاش', recs: '👀 وش يمشي معه؟', tip: '💡 عندي معلومة عنه', offers1: '🎁 عندي عرض لك', offers: '🎁 عندي {n} عروض لك', quiz: '🛒 أجهّز طلبك في سؤالين', help: '👋 أساعدك تختار؟' }, C.hookTexts || {});
+  var HT = Object.assign({ ship: '🚚 باقي {left} ريال وتشحن ببلاش', recs: '👀 وش يمشي معه؟', tip: '💡 عندي معلومة عنه', offers1: '🎁 عندي عرض لك', offers2: '🎁 عندي عرضين لك', offers: '🎁 عندي {n} عروض لك', quiz: '🛒 أجهّز طلبك في سؤالين', help: '👋 أساعدك تختار؟' }, C.hookTexts || {});
   function openProduct() {
     var m = Object.assign({ id: 'p:' + path, essential: true }, productTip(), { full: true, ms: 0 });
     if (!m.act) { m.act = 'menu'; m.actLabel = C.moreLabel || 'خيارات أكثر'; }
@@ -667,7 +667,7 @@
       if (page === 'product' && S2) return { key: 'recs', label: HT.recs, run: openProduct };
       if (page === 'product' && productTip() !== T.product) return { key: 'tip', label: HT.tip, run: openProduct };
       var n = activeOffers().length;
-      if (n && page !== 'cart') return { key: 'offers', label: n > 1 ? HT.offers.replace('{n}', n) : HT.offers1, run: showOffers };
+      if (n && page !== 'cart') return { key: 'offers', label: n === 2 ? HT.offers2 : n > 1 ? HT.offers.replace('{n}', n) : HT.offers1, run: showOffers };
       if (S2 && S2.startQuiz && page !== 'cart') return { key: 'quiz', label: HT.quiz, run: function () { S2.startQuiz('hook'); } };
       return { key: 'help', label: HT.help, run: openMenu };
     }).catch(function () { return { key: 'help', label: HT.help, run: openMenu }; });
