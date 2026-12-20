@@ -1,4 +1,4 @@
-/*! عز البيّاع — إضافة النصايح لعز · v0.9
+/*! عز البيّاع — إضافة النصايح لعز · v0.10
     ملف منفصل: ما بيغيّرش ezz.js ولا إعداداته. بيقرا window.EZZ_CONFIG وwindow.EZZ_SALES.
     بيشتغل بس لو:
       - EZZ_SALES.enabled = true
@@ -500,6 +500,9 @@
     '.ezzs-note{display:inline-block;margin-top:7px;font-size:12px;font-weight:800;line-height:1.5;color:#a8432c;background:#fff0ea;border-radius:8px;padding:3px 9px}' +
     // موبايل: سطور سلة «جهّزلي طلبي» أصغر (v0.6)
     '@media(max-width:767px){.ezzs{margin-top:8px;padding-top:7px}.ezzs-r{padding:3px 0;gap:7px}.ezzs-r img{width:30px;height:30px;border-radius:7px}.ezzs-r b{-webkit-line-clamp:1;font-size:11.5px}.ezzs-r span{font-size:11.5px}.ezzs-sum{margin-top:6px;font-size:13px}.ezzs .ezzs-all{padding:9px;margin-top:7px}.ezzs .ezzs-ch{padding:8px;font-size:12.5px}.ezz-card:has(.ezzs-r) .ezz-text small{display:none}}' +
+    // v0.10: مكان الاقتراحات بيظهر على طول (مربعات رمادي بتلمع) لحد ما المنتجات توصل
+    '.ezzs-skel .ezzs-sk{aspect-ratio:1;border-radius:12px;background:linear-gradient(90deg,#f3ece2 25%,#fbf7f1 50%,#f3ece2 75%);background-size:200% 100%;animation:ezzsSk 1.1s linear infinite}.ezzs-skel .ezzs-skl{height:9px;border-radius:5px;margin-top:6px;width:80%;background:#f3ece2}' +
+    '@keyframes ezzsSk{from{background-position:200% 0}to{background-position:-200% 0}}' +
     '@keyframes ezzsIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}';
 
   function recHtml(r) {
@@ -636,6 +639,32 @@
       : '<button type="button" class="ezz-cta p" data-ezzs-quiz="' + cls + '">🛒 ' + esc(TX.quizBtn) + '</button>');
   }
 
+  /* ---------- v0.10 · السرعة: الاقتراحات بتتجهّز قبل ما العميل يدوس ---------- */
+  function preloadImgs(r) { try { (r && r.items || []).forEach(function (p) { if (p.img) { var i = new Image(); i.src = p.img; } }); } catch (e) { } }
+  var preP = null;
+  // صفحة المنتج: بعد ثانية من فتح الصفحة بنجهّز الاقتراحات وصورها في الخلفية، فلما العميل يفتح عز تظهر على طول
+  function prefetchProduct() {
+    if (preP) return preP;
+    var pid = productId(); if (!pid || stopped()) return (preP = Promise.resolve(null));
+    preP = Promise.all([product(pid, true), readCart().catch(function () { return { total: 0, weight: 0, items: [], last: '' }; })]).then(function (res) {
+      return suggest(res[1], 'product', pid).then(function (r) { preloadImgs(r); return { p: res[0], c: res[1], r: r }; });
+    }).catch(function (e) { log('تجهيز الاقتراحات', e); return null; });
+    return preP;
+  }
+  // السلة الجانبية: أول ما العميل يضيف منتج بنبدأ نجهّز الاقتراحات، فتبقى جاهزة لما السلة تفتح
+  var stripPre = null;
+  function prefetchStrip() {
+    setTimeout(function () {
+      var at = Date.now();
+      stripPre = { at: at, p: readCart().then(function (c) { return suggest(c, 'strip').then(function (r) { preloadImgs(r); return r; }); }).catch(function () { return null; }) };
+    }, 600);
+  }
+  function skelHtml() {
+    var b = '<div class="ezzs-c"><div class="ezzs-sk"></div><div class="ezzs-skl"></div></div>';
+    return '<div class="ezzs ezzs-skel" aria-hidden="true"><div class="ezzs-top"><span class="ezzs-h">' + esc(TX.cartTitle) + '</span></div><div class="ezzs-list">' + b + b + b + '</div></div>';
+  }
+  function dropSkel(root) { var k = root && root.querySelector('.ezzs-skel'); if (k) k.parentNode.removeChild(k); }
+
   /* ---------- الحقن في كارت عز ---------- */
   var card, busy = false, lastEngage = 0, xAt = 0, prodDone = '', holdT = null;
   var path = decodeURIComponent(location.pathname);
@@ -693,19 +722,23 @@
       if (prodDone === path) return;
       var pid = productId(); prodDone = path; if (!pid) return;
       busy = true;
-      Promise.all([product(pid, true), readCart().catch(function () { return { total: 0, weight: 0, items: [], last: '' }; })]).then(function (res) {
-        var p = res[0], c = res[1], LOW = S.lowStock == null ? 5 : S.lowStock;
+      var wantRecs = !(mid != null && mid.indexOf('p:') !== 0), settled = false;
+      // لو الاقتراحات لسه ما وصلتش خلال ثانية إلا شوية، بنحط مكانها مربعات بتلمع عشان العميل يعرف إن فيه حاجة جاية
+      if (wantRecs) setTimeout(function () { if (!settled && card.contains(tx) && !card.querySelector('.ezzs')) card.insertAdjacentHTML('beforeend', skelHtml()); }, 150);
+      prefetchProduct().then(function (pre) {
+        settled = true;
+        if (!pre) { dropSkel(card); return; }
+        var p = pre.p, c = pre.c, LOW = S.lowStock == null ? 5 : S.lowStock;
         // ١) المخزون قليل فعلًا: سطر صغير تحت رسالة عز
         if (p && LOW && p.stock > 0 && p.stock <= LOW && card.contains(tx) && !card.querySelector('.ezzs-note')) {
           tx.insertAdjacentHTML('beforeend', '<span class="ezzs-note">' + esc(TX.lowStock.replace('{n}', p.stock)) + '</span>');
           track('low_stock', pid + ':' + p.stock);
         }
         // الاقتراحات تحت رسالة مساعدة المنتج بس، مش تحت رسالة عرض (عشان العميل ما يفتكرش إن الاقتراح جزء من العرض)
-        if (mid != null && mid.indexOf('p:') !== 0) return;
-        return suggest(c, 'product', pid).then(function (r) {
-          if (r && card.contains(tx) && !card.querySelector('.ezzs')) { card.insertAdjacentHTML('beforeend', recHtml(r)); shown(r, 'product'); }
-        });
-      }).catch(function (e) { log('صفحة المنتج', e); }).then(function () { busy = false; });
+        if (!wantRecs) return;
+        var r = pre.r; dropSkel(card);
+        if (r && card.contains(tx) && !card.querySelector('.ezzs')) { card.insertAdjacentHTML('beforeend', recHtml(r)); shown(r, 'product'); }
+      }).catch(function (e) { log('صفحة المنتج', e); dropSkel(card); }).then(function () { busy = false; settled = true; });
       return;
     }
     if (/^\/cart/.test(path)) return;
@@ -748,10 +781,12 @@
     var inner = st.lastElementChild; if (!inner) return;
     // عز بيعيد رسم شريطه مرة أو مرتين بعد الإضافة: لو مسح الاقتراحات بنرجّعها على طول من غير ما نسأل زد تاني
     if (stripLast && Date.now() - stripLast.at < 30000) { inner.insertAdjacentHTML('beforeend', stripLast.html); return; }
-    if (Date.now() - stripSeen < 1200) return;
+    var fresh = stripPre && Date.now() - stripPre.at < 20000;
+    if (Date.now() - stripSeen < (fresh ? 250 : 700)) return;
     stripBusy = true;
-    readCart().then(function (c) {
-      return suggest(c, 'strip').then(function (r) {
+    var pre = fresh ? stripPre.p : null; stripPre = null;
+    Promise.resolve().then(function () {
+      return (pre || readCart().then(function (c) { return suggest(c, 'strip'); })).then(function (r) {
         if (r && !inner.querySelector('.ezzs')) { var h = recHtml(r); stripLast = { at: Date.now(), html: h }; inner.insertAdjacentHTML('beforeend', h); shown(r, 'strip'); }
       });
     }).catch(function (e) { log('السلة الجانبية', e); }).then(function () { stripBusy = false; var s2 = document.querySelector('.block-side-cart.show'); if (s2) stripSig = sideSig(s2); });
@@ -861,7 +896,15 @@
     if (!window.zid || !zid.cart || !zid.cart.get || !zid.products || !zid.products.get) return log('مكتبة زد مش متاحة، الإضافة مقفولة');
     var st = document.createElement('style'); st.id = 'ezzs-style'; st.textContent = css; document.head.appendChild(st);
     readCart().catch(function () { });   // أول صورة للسلة، عشان نعرف بعدين إيه اللي اتضاف
-    if (/^\/products\/.+/.test(path)) { var vp = productId(); if (vp) remember(vp); }
+    if (/^\/products\/.+/.test(path)) { var vp = productId(); if (vp) { remember(vp); setTimeout(prefetchProduct, 1000); } }
+    // v0.10: أول ما العميل يضيف للسلة بنجهّز اقتراحات السلة الجانبية
+    try {
+      var origAdd = window.zidAddCartEventTracking;
+      if (typeof origAdd === 'function' && !origAdd.__ezzs) {
+        window.zidAddCartEventTracking = function () { try { prefetchStrip(); } catch (e) { } return origAdd.apply(this, arguments); };
+        window.zidAddCartEventTracking.__ezzs = true; window.zidAddCartEventTracking.__ezz = true;
+      }
+    } catch (e) { }
     var debounce;
     new MutationObserver(function (list) {
       for (var i = 0; i < list.length; i++) if (list[i].type === 'attributes') { hold(); break; }
