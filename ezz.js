@@ -776,12 +776,17 @@
       say_.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-8px) scale(.92)' }], { duration: 220, easing: 'ease-in', fill: 'both' });
       // ٢) حركة واحدة ناعمة: عز كله بيصغر ويتحرك للركن، وفي نفس الوقت بيتقص على شكل دايرة حوالين راسه،
       //    والحلقة البيضا بتظهر حواليه، فيقعد بالظبط مكان دايرة عز
-      var fr = fig.getBoundingClientRect(), fw = fr.width, hx = .475, hy = .2, r1 = fw * .27;
+      // بعض الثيمات بتعمل zoom للصفحة على الموبايل (شوفاي ٠٫٩)، فالمقاسات اللي بنقيسها على الشاشة لازم تتحوّل لوحدات الصفحة،
+      // وإلا الدايرة اللي بتطير بتقعد جنب دايرة عز مش فوقها
+      var dotEl = root.querySelector('.ezz-dot'), ring = stage.querySelector('.ezz-stage-av');
+      ring.style.width = '100px'; var zs = (ring.getBoundingClientRect().width / 100) || 1, zd = (dotEl.getBoundingClientRect().width / (dotEl.offsetWidth || 58)) || zs;
+      function cssRect(e) { var r = e.getBoundingClientRect(); return { left: r.left / zs, top: r.top / zs, width: r.width / zs, height: r.height / zs }; }
+      var fr = cssRect(fig), fw = fr.width, hx = .475, hy = .2, r1 = fw * .27;
       var cx = fr.left + fw * hx, cy = fr.top + fr.height * hy;
       // الحلقة اللي بتطير مقاسها بالظبط زي دايرة عز (٥٨px بإطارها)، فلما توصل ما يبانش أي فرق
-      var dr = root.querySelector('.ezz-dot').getBoundingClientRect(), sc = dr.width / (2 * r1), bw = 3 / sc, ri = r1 - bw;
+      var dr = cssRect(dotEl), sc = dr.width / (2 * r1), bw = 3 * zd / zs / sc, ri = r1 - bw;
       var dx = dr.left + dr.width / 2 - cx, dy = dr.top + dr.height / 2 - cy;
-      var disc = document.createElement('i'), ring = stage.querySelector('.ezz-stage-av');
+      var disc = document.createElement('i');
       disc.className = 'ezz-stage-disc'; disc.style.cssText = 'left:' + (fw * hx - ri) + 'px;top:' + (fr.height * hy - ri) + 'px;width:' + 2 * ri + 'px;height:' + 2 * ri + 'px';
       fig.insertBefore(disc, fig.firstChild);
       ring.style.cssText = 'left:' + (cx - r1) + 'px;top:' + (cy - r1) + 'px;width:' + 2 * r1 + 'px;height:' + 2 * r1 + 'px;border-width:' + bw + 'px;box-shadow:0 0 0 ' + (2 / sc) + 'px var(--ezz-hook,#E76F51),0 ' + (6 / sc) + 'px ' + (16 / sc) + 'px rgba(43,26,18,.28);background:transparent';
