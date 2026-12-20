@@ -586,7 +586,7 @@
     (C.stickySelectors || ['.sticky-cart.active', '.sticky-add-to-cart.active', '.product-sticky.active']).forEach(function (sel) {
       var b = document.querySelector(sel); if (!b || !b.offsetParent) return;
       var r = b.getBoundingClientRect(); if (!r.width || !r.height || r.top < innerHeight * .5 || r.top >= innerHeight) return;
-      base = Math.max(base, innerHeight - r.top + 8);
+      base = Math.max(base, innerHeight - r.top + 18);
     });
     var px = base + 'px'; if (root.style.bottom !== px) root.style.bottom = px;
   }
