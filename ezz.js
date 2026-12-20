@@ -1,4 +1,4 @@
-/*! عز — شخصية جوارد التفاعلية · v1.5.2
+/*! عز — شخصية جوارد التفاعلية · v1.6
     محرك عز: مش محتاج تعديل. كل النصوص والعروض في EZZ_CONFIG.
     يعتمد على window.EZZ_CONFIG، وعلى window.EZZ_ASSETS (اختياري) أو EZZ_CONFIG.assets كرابط للصور. */
 (function () {
@@ -22,6 +22,8 @@
   var PEEK = C.peek !== false, PEEK_MS = (C.peekSeconds || 7) * 1000;
   // تذكير الشحن المجاني برّه السلة بيظهر بس لما الباقي يبقى قليل (الافتراضي ٦٠ ريال)
   var SHIP_NEAR = C.shipNearAt == null ? 60 : C.shipNearAt;
+  // v1.6 · الموبايل: عز يظهر بحجمه أول مرة، وبعدين يدخل في دايرة صغيرة؛ الضغط عليها يرجّعه ويفتح الاقتراحات. للإيقاف: mobileDot: false
+  var DOTM = C.mobileDot !== false && window.innerWidth < 768;
   // v1.4 · رمشة العين: صورة العينين مقفولة فوق وش عز (left, top, width, height بالنسبة لصورة الوضعية 280×398).
   // think و write راسه مايلة فيهم، فمفيش رمشة. للإيقاف: blink: false
   var EYES = C.blink === false ? {} : { wave: [36.43, 22.11, 22.14, 6.28], hips: [36.79, 21.36, 19.64, 5.78], present: [36.43, 22.11, 22.14, 6.28], thumbs: [35.71, 22.36, 22.14, 6.28] };
@@ -30,7 +32,20 @@
   var TIPS = C.productTips || [
     { key: 'fries', name: ['بطاطس'], any: ['مبهر', 'متبل', 'متبّل', 'حار', 'كاجون', 'بالبهارات', 'Seasoned', 'Spicy'], pose: 'thumbs', text: 'متبّلة وجاهزة، ما تحتاج بهارات 🍟' },
     { key: 'cold', cat: ['المجمدات', 'المبردات', 'مجمد', 'مبرد', 'مفرزنات'], name: [], orName: ['مجمد', 'مبرد', 'مفرزن'], pose: 'present', text: 'ينشحن لك مبرّد عشان يوصلك زي ما هو 🧊' },
-    { key: 'coffee', cat: ['محاصيل القهوة', 'القهوة المختصة'], not: ['تركي', 'كبسول', 'سريعة'], pose: 'think', text: 'تبي أقولك وش نوع الطحنة اللي تناسبك؟ ☕', sub: 'إسبريسو: ناعمة · V60 وكيمكس: وسط · فرنش بريس: خشنة.' }
+    { key: 'coffee', cat: ['محاصيل القهوة', 'القهوة المختصة'], not: ['تركي', 'كبسول', 'سريعة'], pose: 'think', text: 'تبي أقولك وش نوع الطحنة اللي تناسبك؟ ☕', sub: 'إسبريسو: ناعمة · V60 وكيمكس: وسط · فرنش بريس: خشنة.' },
+    // v1.6 · أقسام تانية: معلومات استخدام عامة وصحيحة، مش وعود عن المتجر
+    { key: 'popMushroom', name: ['فشار'], any: ['مشروم'], not: ['نكهة', 'خليط', 'بوكس'], pose: 'present', text: 'حبوب المشروم بتفتح كور مدوّرة تمسك النكهة والكراميل أكثر 🍿' },
+    { key: 'popButterfly', name: ['فشار'], any: ['فراشة'], not: ['نكهة', 'خليط', 'بوكس'], pose: 'present', text: 'حبوب الفراشة هشّة وخفيفة، ممتازة مع الزبدة والملح 🍿' },
+    { key: 'popSeason', name: ['نكهة'], cat: ['الفشار'], pose: 'present', text: 'رشّ النكهة والفشار لسه سخن عشان تلزق أكثر 🍿' },
+    { key: 'syrupCoffee', name: ['سيروب'], any: ['فانيل', 'كراميل', 'بندق', 'توفي', 'موكا', 'قرفة', 'ايرش', 'إيرش'], pose: 'present', text: 'حوالي ٢٠ مل تكفي كوب لاتيه وسط ☕' },
+    { key: 'syrupFruit', name: ['سيروب'], pose: 'present', text: 'يضبط للموهيتو والآيس تي والصودا والعصيرات 🍹' },
+    { key: 'barista', name: ['باريستا', 'الباريستا', 'البارستا'], pose: 'present', text: 'نسخة الباريستا معمولة عشان تتخفق وتعطي رغوة للاتيه ☕' },
+    { key: 'sauce', cat: ['الصوصات', 'صلصات'], notCat: ['التوبينج'], pose: 'present', text: 'بعد الفتح خلّه في الثلاجة عشان يحافظ على طعمه' },
+    { key: 'choc', cat: ['الشكولاتة'], pose: 'present', text: 'احفظها في مكان بارد وجاف بعيد عن الشمس 🍫' },
+    { key: 'cream', name: ['كريمة خفق', 'كريمة الخفق', 'كريمة طبخ'], not: ['كبسولات'], pose: 'present', text: 'تنخفق أحسن وهي باردة من الثلاجة' },
+    { key: 'spice', cat: ['توابل', 'بهارات'], pose: 'present', text: 'سكّرها كويس بعد الاستخدام عشان تحافظ على ريحتها' },
+    { key: 'maamoul', name: ['معمول', 'كليجا'], pose: 'present', text: 'يمشي مع القهوة العربية والشاي ☕' },
+    { key: 'slush', name: ['سلاش'], pose: 'present', text: 'خفّفه بالمي حسب النسبة المكتوبة على العبوة 🧊' }
   ];
   function asset(n) { var A = window.EZZ_ASSETS; return A && A[n] ? A[n] : (C.assets || '') + n + '.webp'; }
 
@@ -171,6 +186,18 @@
     '.ezz-root.r .ezz-hook{right:0;transform:translateY(6px) scale(.9);transform-origin:100% 100%}.ezz-root.r.hook .ezz-hook{transform:none}.ezz-root.r .ezz-hook:after{left:auto;right:calc(var(--ezz-w)*.5 - 5px);margin-left:0}' +
     '.ezz-root.min .ezz-hook,.ezz-root.away .ezz-hook{display:none}' +
     '@media(max-width:767px){.ezz-hook{font-size:11.5px;padding:5px 9px 5px 10px;max-width:170px}}' +
+    // v1.6 · دايرة عز على الموبايل
+    '.ezz-root{transition:opacity .25s,transform .35s cubic-bezier(.3,.7,.3,1),bottom .25s ease}' +
+    '.ezz-dot{display:none;position:absolute;right:4px;bottom:0;width:58px;height:58px;border-radius:50%;padding:0;margin:0;border:3px solid #fff;background:var(--ezz-soft,#FFF4DC);box-shadow:0 0 0 2px var(--ezz-hook,#E76F51),0 6px 16px rgba(43,26,18,.28);overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent}' +
+    '.ezz-dot img{width:100%;height:100%;object-fit:cover;display:block;margin:0;border:0;max-width:none}' +
+    '.ezz-root:not(.r) .ezz-dot{right:auto;left:4px}' +
+    '.ezz-root.dot .ezz-body{display:none}.ezz-root.dot .ezz-dot{display:block;animation:ezzDotIn .4s cubic-bezier(.3,1.5,.5,1),ezzRing 2.4s ease-out .5s 2}' +
+    '.ezz-root.dot .ezz-peek{bottom:8px;right:70px}.ezz-root.dot:not(.r) .ezz-peek{right:auto;left:70px}' +
+    '.ezz-root.dot .ezz-hook{bottom:66px}.ezz-root.dot.r .ezz-hook:after{right:24px}' +
+    '.ezz-root.min .ezz-dot{display:none!important}' +
+    '@keyframes ezzDotIn{from{opacity:0;transform:scale(.4) translateY(20px)}to{opacity:1;transform:none}}' +
+    '@keyframes ezzRing{0%{box-shadow:0 0 0 2px var(--ezz-hook,#E76F51),0 0 0 2px rgba(231,111,81,.45),0 6px 16px rgba(43,26,18,.28)}100%{box-shadow:0 0 0 2px var(--ezz-hook,#E76F51),0 0 0 16px rgba(231,111,81,0),0 6px 16px rgba(43,26,18,.28)}}' +
+    '.ezz-root.unfold .ezz-body{animation:ezzUnfold .35s cubic-bezier(.3,1.3,.5,1)}@keyframes ezzUnfold{from{opacity:0;transform:scale(.5) translateY(30px)}to{opacity:1;transform:none}}' +
     '@keyframes ezzDot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}' +
     '@keyframes ezzWig{0%,100%{rotate:0deg}20%{rotate:-4deg}40%{rotate:4deg}60%{rotate:-3deg}80%{rotate:2deg}}' +
     '@media(max-width:767px){.ezz-peek{max-width:calc(100vw - var(--ezz-w) - 30px);font-size:12.5px;padding:6px 10px}}' +
@@ -202,6 +229,7 @@
     root.innerHTML = '<div class="ezz-card" role="dialog" aria-live="polite" aria-label="رسالة من عز"></div>' +
       '<button class="ezz-peek" type="button" aria-live="polite"></button>' +
       '<button class="ezz-hook" type="button"></button>' +
+      '<button class="ezz-dot" type="button" aria-label="كلّم عز"><img alt="" src="' + asset('avatar') + '"></button>' +
       '<div class="ezz-body" tabindex="0" role="button" aria-label="كلّم عز"><div class="ezz-shadow"></div>' +
       '<div class="ezz-lean"><div class="ezz-act"><div class="ezz-breath">' + layers + '</div></div></div><span class="ezz-badge">1</span></div>' +
       '<button class="ezz-tab" aria-label="رجّع عز"><img alt="" src="' + asset('avatar') + '"></button>';
@@ -229,6 +257,9 @@
       root.querySelector('.ezz-lean').style.transform = Math.abs(dx) < 900 ? 'rotate(' + (t * 2.2) + 'deg)' : 'none';
     }, { passive: true });
     if (Date.now() < get(LS, 'snooze', 0)) root.classList.add('min');
+    root.querySelector('.ezz-dot').addEventListener('click', tapDot);
+    // الموبايل: أول صفحة في الزيارة عز بيظهر بحجمه، وبعد كده بيبدأ دايرة على طول
+    if (DOTM) { if (get(SS, 'dotted', false)) root.classList.add('dot'); else setTimeout(maybeDot, 9000); }
     setTimeout(function () { root.classList.add('in'); }, 400);
   }
   // attach Ezz inside the theme's page wrapper (.mm-page) so the theme's popups, cart and search
@@ -370,6 +401,7 @@
   var cardT;
   function close() {
     card.classList.remove('on'); stopSlides(); setTimeout(syncHook, 320);
+    if (DOTM && root && get(SS, 'dotted', false)) { clearTimeout(dotT); dotT = setTimeout(maybeDot, 3500); }
     clearTimeout(cardT);
     cardT = setTimeout(function () { if (!card.classList.contains('on')) { card.style.display = 'none'; card.innerHTML = ''; } }, 260);
   }
@@ -447,6 +479,7 @@
     for (var i = 0; i < TIPS.length; i++) {
       var x = TIPS[i];
       if (x.not && has(name, x.not)) continue;
+      if (x.notCat && has(cat, x.notCat)) continue;
       var ok = true;
       if (x.name && x.name.length && !has(name, x.name)) ok = false;
       if (ok && x.any && !has(name, x.any)) ok = false;
@@ -549,7 +582,13 @@
       var mine = RIGHT ? r.right > innerWidth - 220 : r.left < 220;
       if (mine) base = Math.max(base, innerHeight - r.top + 6);
     });
-    root.style.bottom = base + 'px';
+    // v1.6: شريط «إضافة للسلة» الثابت تحت (فيه السعر والكمية): عز يقف فوقه بدل ما يغطيه
+    (C.stickySelectors || ['.sticky-cart.active', '.sticky-add-to-cart.active', '.product-sticky.active']).forEach(function (sel) {
+      var b = document.querySelector(sel); if (!b || !b.offsetParent) return;
+      var r = b.getBoundingClientRect(); if (!r.width || !r.height || r.top < innerHeight * .5 || r.top >= innerHeight) return;
+      base = Math.max(base, innerHeight - r.top + 8);
+    });
+    var px = base + 'px'; if (root.style.bottom !== px) root.style.bottom = px;
   }
   /* ---------- Ezz inside the side cart ---------- */
   var justAdded = 0;
@@ -624,6 +663,7 @@
       if (o) { close(); hidePeek(); }
       if (o && sideCart()) renderCartStrip(false);
       syncHook();
+      place();   // v1.6: الشريط الثابت بيظهر مع الاسكرول، فبنراجع مكان عز كل ٠.٨ ثانية (قراءة مقاسات بس)
     }
     var tt = [];
     function soon() { tt.forEach(clearTimeout); tt = [120, 450, 1200, 2600].map(function (d) { return setTimeout(check, d); }); }
@@ -663,6 +703,25 @@
     document.head.appendChild(st);
   }
   // v1.4 · رمشة كل ٣–٦ ثواني (وأحيانًا رمشتين). بتشتغل بس لما الصفحة ظاهرة وعز ظاهر، ومجرد class بيتشال ويتحط
+  /* ---------- v1.6 · دايرة عز على الموبايل ---------- */
+  var dotT;
+  function maybeDot(n) {
+    if (!DOTM || !root || root.classList.contains('dot') || root.classList.contains('min')) return;
+    n = n || 0;
+    // ما يدخلش الدايرة والعميل فاتح الكارت أو فيه فقاعة ظاهرة؛ يستنى ويجرّب تاني
+    if (card.classList.contains('on') || peekEl.classList.contains('on')) { clearTimeout(dotT); if (n < 40) dotT = setTimeout(function () { maybeDot(n + 1); }, 1500); return; }
+    root.classList.remove('unfold'); root.classList.add('dot'); set(SS, 'dotted', true); track('dot');
+    setTimeout(syncHook, 450);
+  }
+  function tapDot() {
+    track('dot_tap'); clearTimeout(dotT);
+    root.classList.remove('dot'); root.classList.remove('unfold'); void root.offsetWidth; root.classList.add('unfold');
+    if (peekMsg && peekEl.classList.contains('on')) return openPeek();
+    if (page === 'product') return openProduct();
+    if (hook && !hookDone) { track('hook_tap', hook.key); hideHook(true); try { return hook.run(); } catch (e) { } }
+    openMenu();
+  }
+
   /* ---------- v1.5 · الطُعم: سبب واضح للضغط على عز ---------- */
   // بيظهر بعد ما الترحيب/الفقاعة تخلص، ويختفي وكارت عز مفتوح. بيهزّ نفسه هزة خفيفة كل ١٥ ثانية (٣ مرات بالكتير في الصفحة).
   var HT = Object.assign({ ship: '🚚 باقي {left} ريال وتشحن ببلاش', recs: '👀 وش يمشي معه؟', tip: '💡 عندي معلومة عنه', offers1: '🎁 عندي عرض لك', offers2: '🎁 عندي عرضين لك', offers: '🎁 عندي {n} عروض لك', quiz: '🛒 أجهّز طلبك في سؤالين', help: '👋 أساعدك تختار؟' }, C.hookTexts || {});
@@ -676,6 +735,7 @@
     var S2 = window.EzzSales;
     return cart().then(function (c) {
       var goal = C.freeShippingAt || 250, left = goal - c.total;
+      if (page !== 'cart' && c.qty && left > 0 && left <= SHIP_NEAR && S2 && S2.prefetchCart) { try { S2.prefetchCart(); } catch (e) { } }
       if (page !== 'cart' && c.qty && left > 0 && left <= SHIP_NEAR) return { key: 'ship', label: HT.ship.replace('{left}', Math.ceil(left)), run: function () { say(Object.assign({ id: 'added', pose: 'present', full: true, ms: 0, progress: { now: c.total, goal: goal, note: c.total.toFixed(2) + ' من ' + goal + ' ريال' } }, T.afterCartLeft || T.cartLeft), false, { left: left }); } };
       if (page === 'product' && S2) return { key: 'recs', label: HT.recs, run: openProduct };
       if (page === 'product' && productTip() !== T.product) return { key: 'tip', label: HT.tip, run: openProduct };
@@ -707,7 +767,7 @@
     if (!Object.keys(EYES).length) return;
     (function next() {
       setTimeout(function () {
-        if (document.visibilityState === 'visible' && root && EYES[cur] && !/\b(min|away|pop)\b/.test(root.className)) {
+        if (document.visibilityState === 'visible' && root && EYES[cur] && !/\b(min|away|pop|dot)\b/.test(root.className)) {
           root.classList.add('blink');
           setTimeout(function () { root.classList.remove('blink'); }, 140);
           if (Math.random() < .2) setTimeout(function () { root.classList.add('blink'); setTimeout(function () { root.classList.remove('blink'); }, 120); }, 320);

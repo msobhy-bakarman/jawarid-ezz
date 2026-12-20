@@ -1,4 +1,4 @@
-/*! عز البيّاع — إضافة النصايح لعز · v0.10
+/*! عز البيّاع — إضافة النصايح لعز · v0.11
     ملف منفصل: ما بيغيّرش ezz.js ولا إعداداته. بيقرا window.EZZ_CONFIG وwindow.EZZ_SALES.
     بيشتغل بس لو:
       - EZZ_SALES.enabled = true
@@ -651,6 +651,12 @@
     }).catch(function (e) { log('تجهيز الاقتراحات', e); return null; });
     return preP;
   }
+  // v0.11: اقتراحات كارت السلة (كبسولة «باقي X وتشحن ببلاش»): عز بيطلبها أول ما الكبسولة تتحدد
+  var cartPre = null;
+  function prefetchCart() {
+    if (cartPre && Date.now() - cartPre.at < 60000) return;
+    cartPre = { at: Date.now(), p: readCart().then(function (c) { return suggest(c, 'cart').then(function (r) { preloadImgs(r); return { c: c, r: r }; }); }).catch(function () { return null; }) };
+  }
   // السلة الجانبية: أول ما العميل يضيف منتج بنبدأ نجهّز الاقتراحات، فتبقى جاهزة لما السلة تفتح
   var stripPre = null;
   function prefetchStrip() {
@@ -695,11 +701,13 @@
     if (card.querySelector('.ezz-progress') || card.getAttribute('data-ezz-id') === 'added') {
       if (Date.now() - quizDoneAt < 20000) return;
       busy = true;
-      readCart().then(function (c) {
-        if (c.weight > MAXG) heavyFix(c);
-        return suggest(c, 'cart').then(function (r) {
-          if (r && card.contains(tx) && !card.querySelector('.ezzs')) { card.insertAdjacentHTML('beforeend', recHtml(r)); shown(r, 'card'); }
-        });
+      // v0.11: لو عز جهّز اقتراحات السلة قبل كده (كبسولة الشحن)، بنستخدمها على طول
+      var pc = cartPre && Date.now() - cartPre.at < 60000 ? cartPre.p : null; cartPre = null;
+      (pc || readCart().then(function (c) { return suggest(c, 'cart').then(function (r) { return { c: c, r: r }; }); })).then(function (res) {
+        if (!res) return;
+        if (res.c.weight > MAXG) heavyFix(res.c);
+        var r = res.r;
+        if (r && card.contains(tx) && !card.querySelector('.ezzs')) { card.insertAdjacentHTML('beforeend', recHtml(r)); shown(r, 'card'); }
       }).catch(function (e) { log('السلة', e); }).then(function () { busy = false; });
       return;
     }
@@ -936,7 +944,7 @@
       if (a && startQuiz('link')) e.preventDefault();
     }, true);
     if (location.hash === '#ezz-quiz') setTimeout(function () { startQuiz('url'); }, 1500);
-    window.EzzSales = { startQuiz: startQuiz };
+    window.EzzSales = { startQuiz: startQuiz, prefetchCart: prefetchCart };
     log('شغّال ✓', { حد_الشحن: GOAL, حد_الوزن_كجم: MAXG / 1000, منتجات_ليها_اقتراحات: Object.keys(PAIRS).length });
   }
   var tries = 0;
