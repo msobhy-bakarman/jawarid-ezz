@@ -193,7 +193,7 @@
     '@media(max-width:767px){.ezz-hook{font-size:11.5px;padding:5px 9px 5px 10px;max-width:170px}}' +
     // v1.6 · دايرة عز على الموبايل
     '.ezz-root{transition:opacity .25s,transform .35s cubic-bezier(.3,.7,.3,1),bottom .25s ease}' +
-    '.ezz-dot{display:none;position:absolute;right:4px;bottom:0;width:58px;height:58px;border-radius:50%;padding:0;margin:0;border:3px solid #fff;background:var(--ezz-soft,#FFF4DC);box-shadow:0 0 0 2px var(--ezz-hook,#E76F51),0 6px 16px rgba(43,26,18,.28);overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent}' +
+    '.ezz-dot{box-sizing:border-box;display:none;position:absolute;right:4px;bottom:0;width:58px;height:58px;border-radius:50%;padding:0;margin:0;border:3px solid #fff;background:var(--ezz-soft,#FFF4DC);box-shadow:0 0 0 2px var(--ezz-hook,#E76F51),0 6px 16px rgba(43,26,18,.28);overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent}' +
     '.ezz-dot img{width:100%;height:100%;object-fit:cover;display:block;margin:0;border:0;max-width:none}' +
     '.ezz-root:not(.r) .ezz-dot{right:auto;left:4px}' +
     '.ezz-root.dot .ezz-body{display:none}.ezz-root.dot .ezz-dot{display:block;animation:ezzDotIn .4s cubic-bezier(.3,1.5,.5,1),ezzRing 2.4s ease-out .5s 2}' +
@@ -215,7 +215,7 @@
     '.ezz-stage-fig .ezz-arm{transform-origin:71.2% 34.3%}.ezz-stage-fig img.ezz-eyes{inset:auto;opacity:0}' +
     '.ezz-stage-fig:after{content:"";position:absolute;bottom:-1%;left:24%;width:52%;height:4%;border-radius:50%;background:radial-gradient(closest-side,rgba(43,26,18,.22),rgba(43,26,18,0))}' +
     '.ezz-stage-av{position:fixed;left:0;top:0;border-radius:50%;overflow:hidden;border:3px solid #fff;background:var(--ezz-soft,#FFF4DC);box-shadow:0 0 0 2px var(--ezz-hook,#E76F51),0 8px 22px rgba(43,26,18,.3);opacity:0;pointer-events:none;transform-origin:50% 50%}' +
-    '.ezz-stage-av img{width:100%;height:100%;display:block;margin:0;max-width:none}.ezz-stage-av{border-style:solid;border-color:#fff}' +
+    '.ezz-stage-av img{width:100%;height:100%;display:block;margin:0;max-width:none}.ezz-stage-av{box-sizing:border-box;border-style:solid;border-color:#fff}' +
     '.ezz-stage-disc{position:absolute;border-radius:50%;background:var(--ezz-soft,#FFF4DC);opacity:0}' +
     '.ezz-root.dot.soft .ezz-dot{animation:ezzRing 2.4s ease-out .2s 2}' +
     '.ezz-root.shrink .ezz-dot{display:block;opacity:0;transform:scale(.6);transition:opacity .25s ease .35s,transform .45s cubic-bezier(.3,1.6,.5,1) .35s}.ezz-root.shrink.go .ezz-dot{opacity:1;transform:none}' +
@@ -778,12 +778,15 @@
       //    والحلقة البيضا بتظهر حواليه، فيقعد بالظبط مكان دايرة عز
       var fr = fig.getBoundingClientRect(), fw = fr.width, hx = .475, hy = .2, r1 = fw * .27;
       var cx = fr.left + fw * hx, cy = fr.top + fr.height * hy;
-      var dr = root.querySelector('.ezz-dot').getBoundingClientRect(), sc = dr.width / (2 * r1);
+      // الحلقة اللي بتطير مقاسها بالظبط زي دايرة عز (٥٨px بإطارها)، فلما توصل ما يبانش أي فرق
+      var dr = root.querySelector('.ezz-dot').getBoundingClientRect(), sc = dr.width / (2 * r1), bw = 3 / sc, ri = r1 - bw;
       var dx = dr.left + dr.width / 2 - cx, dy = dr.top + dr.height / 2 - cy;
       var disc = document.createElement('i'), ring = stage.querySelector('.ezz-stage-av');
-      disc.className = 'ezz-stage-disc'; disc.style.cssText = 'left:' + (fw * hx - r1) + 'px;top:' + (fr.height * hy - r1) + 'px;width:' + 2 * r1 + 'px;height:' + 2 * r1 + 'px';
+      disc.className = 'ezz-stage-disc'; disc.style.cssText = 'left:' + (fw * hx - ri) + 'px;top:' + (fr.height * hy - ri) + 'px;width:' + 2 * ri + 'px;height:' + 2 * ri + 'px';
       fig.insertBefore(disc, fig.firstChild);
-      ring.innerHTML = ''; ring.style.cssText = 'left:' + (cx - r1) + 'px;top:' + (cy - r1) + 'px;width:' + 2 * r1 + 'px;height:' + 2 * r1 + 'px;border-width:' + (3 / sc) + 'px;box-shadow:0 0 0 ' + (2 / sc) + 'px var(--ezz-hook,#E76F51),0 ' + (6 / sc) + 'px ' + (16 / sc) + 'px rgba(43,26,18,.28);background:transparent';
+      ring.style.cssText = 'left:' + (cx - r1) + 'px;top:' + (cy - r1) + 'px;width:' + 2 * r1 + 'px;height:' + 2 * r1 + 'px;border-width:' + bw + 'px;box-shadow:0 0 0 ' + (2 / sc) + 'px var(--ezz-hook,#E76F51),0 ' + (6 / sc) + 'px ' + (16 / sc) + 'px rgba(43,26,18,.28);background:transparent';
+      // صورة الدايرة نفسها بتظهر جوّه الحلقة في آخر الطريق، فبيوصل بنفس شكل الدايرة اللي هيفضل فيها
+      var avImg = ring.querySelector('img');
       var ez = 'cubic-bezier(.65,0,.25,1)', D = 780;
       var org = (fw * hx) + 'px ' + (fr.height * hy) + 'px', mv = 'translate(' + dx + 'px,' + dy + 'px) scale(' + sc + ')';
       fig.style.transformOrigin = org;
@@ -792,10 +795,11 @@
         { transform: 'translate(' + dx * .35 + 'px,' + dy * .35 + 'px) scale(' + (1 - (1 - sc) * .45) + ')', offset: .45 },
         { transform: mv }], { duration: D, delay: 120, easing: ez, fill: 'both' });
       // الدايرة بتقفل على راسه بالتدريج من رجليه لفوق (بتبدأ من مسافة رجليه، مش من برّه الشاشة)
-      fig.animate([{ clipPath: 'circle(' + fr.height * .86 + 'px at ' + org + ')' }, { clipPath: 'circle(' + r1 + 'px at ' + org + ')' }],
+      fig.animate([{ clipPath: 'circle(' + fr.height * .86 + 'px at ' + org + ')' }, { clipPath: 'circle(' + ri + 'px at ' + org + ')' }],
         { duration: D * .62, delay: 120, easing: 'cubic-bezier(.45,0,.35,1)', fill: 'both' });
       disc.animate([{ opacity: 0 }, { opacity: 0, offset: .25 }, { opacity: 1, offset: .65 }, { opacity: 1 }], { duration: D, delay: 120, easing: ez, fill: 'both' });
       ring.style.transformOrigin = '50% 50%';
+      avImg.animate([{ opacity: 0 }, { opacity: 0, offset: .5 }, { opacity: 1, offset: .88 }, { opacity: 1 }], { duration: D, delay: 120, easing: 'ease-in-out', fill: 'both' });
       var fly = ring.animate([
         { opacity: 0, transform: 'none' },
         { opacity: .15, transform: 'translate(' + dx * .35 + 'px,' + dy * .35 + 'px) scale(' + (1 - (1 - sc) * .45) + ')', offset: .45 },
