@@ -494,7 +494,7 @@
   function hooks() {
     // add to cart: Zid calls window.zidAddCartEventTracking on every add (zid.cart itself can't be wrapped)
     var pendingAdd = 0;
-    function onAdd() { try { pose('thumbs'); } catch (e) { } if (window.__ezzCheck) window.__ezzCheck(); track('add_to_cart_seen'); justAdded = pendingAdd = Date.now(); sawCart = false; setTimeout(function () { renderCartStrip(true); }, 1200); setTimeout(function () { renderCartStrip(true); }, 2500); setTimeout(flushAdd, 900); }
+    function onAdd() { try { pose('thumbs'); } catch (e) { } if (window.__ezzCheck) window.__ezzCheck(); track('add_to_cart_seen'); justAdded = pendingAdd = Date.now(); sawCart = false; (function poll(n) { if (sideCart()) return renderCartStrip(false); if (n < 30) setTimeout(function () { poll(n + 1); }, 150); })(0); setTimeout(function () { renderCartStrip(true); }, 1200); setTimeout(function () { renderCartStrip(true); }, 2500); setTimeout(flushAdd, 900); }
     var sawCart = false;
     try {
       var origTrack = window.zidAddCartEventTracking;
