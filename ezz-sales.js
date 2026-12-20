@@ -778,12 +778,15 @@
     if (!st) { stripSeen = 0; stripLast = null; stripSig = ''; return; }
     if (!stripSeen) stripSeen = Date.now();
     var sig = sideSig(sc);
+    var stale = null;
     if (stripSig && sig !== stripSig && !stripBusy) {
-      stripLast = null; stripSeen = Date.now() - 600;
-      var oldBox = st.querySelector('.ezzs'); if (oldBox) oldBox.parentNode.removeChild(oldBox);
+      // السلة اتغيّرت: الاقتراحات القديمة بتفضل ظاهرة لحد ما الجديدة تجهز، وبعدين تتبدّل مكانها (من غير ما ترمش)
+      stripLast = null; stripSeen = Date.now() - 600; stale = st.querySelector('.ezzs');
+      if (stale) stale.setAttribute('data-stale', '1');
     }
     stripSig = sig;
-    if (stripBusy || st.querySelector('.ezzs')) return;
+    stale = stale || st.querySelector('.ezzs[data-stale]');
+    if (stripBusy || (st.querySelector('.ezzs') && !stale)) return;
     var inner = st.lastElementChild; if (!inner) return;
     // عز بيعيد رسم شريطه مرة أو مرتين بعد الإضافة: لو مسح الاقتراحات بنرجّعها على طول من غير ما نسأل زد تاني
     if (stripLast && Date.now() - stripLast.at < 30000) { inner.insertAdjacentHTML('beforeend', stripLast.html); return; }
@@ -793,7 +796,12 @@
     var pre = fresh ? stripPre.p : null; stripPre = null;
     Promise.resolve().then(function () {
       return (pre || readCart().then(function (c) { return suggest(c, 'strip'); })).then(function (r) {
-        if (r && !inner.querySelector('.ezzs')) { var h = recHtml(r); stripLast = { at: Date.now(), html: h }; inner.insertAdjacentHTML('beforeend', h); shown(r, 'strip'); }
+        var old = inner.querySelector('.ezzs[data-stale]');
+        if (r && (old || !inner.querySelector('.ezzs'))) {
+          var h = recHtml(r); stripLast = { at: Date.now(), html: h };
+          if (old) { old.insertAdjacentHTML('afterend', h); old.parentNode.removeChild(old); } else inner.insertAdjacentHTML('beforeend', h);
+          shown(r, 'strip');
+        } else if (!r && old) old.parentNode.removeChild(old);
       });
     }).catch(function (e) { log('السلة الجانبية', e); }).then(function () { stripBusy = false; var s2 = document.querySelector('.block-side-cart.show'); if (s2) stripSig = sideSig(s2); });
   }
