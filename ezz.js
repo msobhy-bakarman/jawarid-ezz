@@ -1,4 +1,4 @@
-/*! عز — شخصية جوارد التفاعلية · v1.5
+/*! عز — شخصية جوارد التفاعلية · v1.5.2
     محرك عز: مش محتاج تعديل. كل النصوص والعروض في EZZ_CONFIG.
     يعتمد على window.EZZ_CONFIG، وعلى window.EZZ_ASSETS (اختياري) أو EZZ_CONFIG.assets كرابط للصور. */
 (function () {
@@ -560,6 +560,23 @@
     var old = body.querySelector('.ezz-cartstrip');
     if (old && !force) return;
     var CS = C.cartStrip || {};
+    function paint(m, c) {
+      var el = body.querySelector('.ezz-cartstrip') || document.createElement('div');
+      el.className = 'ezz-cartstrip';
+      // v1.5.1: لو عز البيّاع حاطط اقتراحات جوه الشريط، بنحتفظ بيها وإحنا بنعيد رسمه (عشان ما ترمشش)
+      var keepRecs = el.querySelector('.ezzs'); if (keepRecs) keepRecs.parentNode.removeChild(keepRecs);
+      var big = c && c.qty >= (C.wholesaleQty || 10);
+      var waText = m.wa ? (m.wa + (big ? ' (' + c.qty + ' قطعة)' : '')) : null;
+      el.innerHTML = '<img alt="" src="' + asset('avatar') + '"><div><b>' + esc(m.text) + '</b>' + (m.sub ? '<small>' + esc(m.sub) + '</small>' : '') +
+        (waText ? '<a href="' + esc('https://wa.me/' + C.whatsapp + '?text=' + encodeURIComponent(waText)) + '" target="_blank" rel="noopener" data-ezz="cart_whatsapp">' + WA + esc(m.waLabel || 'كلّمني واتساب') + '</a>' : '') + '</div>';
+      if (!el.parentNode) body.insertBefore(el, body.firstChild);
+      if (keepRecs && el.lastElementChild) el.lastElementChild.appendChild(keepRecs);
+      var a = el.querySelector('a'); if (a) a.onclick = function () { track('whatsapp', 'cart_strip'); };
+      el.setAttribute('data-m', m === CS.added ? 'added' : m === CS.wholesale ? 'wholesale' : m === CS.empty ? 'empty' : 'open');
+    }
+    // v1.5.2: بعد الإضافة مباشرة بنرسم «انضاف للسلة» على طول من غير ما نستنى زد يرجّع السلة، وبعدين نصحّحها لو لازم
+    var quick = !old && CS.added && Date.now() - justAdded < 60000;
+    if (quick) { paint(CS.added, null); track('cart_strip', 'added'); }
     cart().then(function (c) {
       var m;
       if (!c.qty) m = CS.empty;
@@ -567,17 +584,10 @@
       else if (Date.now() - justAdded < 60000) m = CS.added;
       else m = CS.open;
       if (!m) return;
-      var el = body.querySelector('.ezz-cartstrip') || document.createElement('div');
-      el.className = 'ezz-cartstrip';
-      // v1.5.1: لو عز البيّاع حاطط اقتراحات جوه الشريط، بنحتفظ بيها وإحنا بنعيد رسمه (عشان ما ترمشش)
-      var keepRecs = el.querySelector('.ezzs'); if (keepRecs) keepRecs.parentNode.removeChild(keepRecs);
-      var waText = m.wa ? (m.wa + (c.qty >= (C.wholesaleQty || 10) ? ' (' + c.qty + ' قطعة)' : '')) : null;
-      el.innerHTML = '<img alt="" src="' + asset('avatar') + '"><div><b>' + esc(m.text) + '</b>' + (m.sub ? '<small>' + esc(m.sub) + '</small>' : '') +
-        (waText ? '<a href="' + esc('https://wa.me/' + C.whatsapp + '?text=' + encodeURIComponent(waText)) + '" target="_blank" rel="noopener" data-ezz="cart_whatsapp">' + WA + esc(m.waLabel || 'كلّمني واتساب') + '</a>' : '') + '</div>';
-      if (!el.parentNode) body.insertBefore(el, body.firstChild);
-      if (keepRecs && el.lastElementChild) el.lastElementChild.appendChild(keepRecs);
-      var a = el.querySelector('a'); if (a) a.onclick = function () { track('whatsapp', 'cart_strip'); };
-      if (!old) track('cart_strip', m === CS.added ? 'added' : m === CS.wholesale ? 'wholesale' : m === CS.empty ? 'empty' : 'open');
+      if (quick && m === CS.added) return;   // اللي اترسم صح خلاص
+      if (!sideCart()) return;
+      paint(m, c);
+      if (!old && !quick) track('cart_strip', m === CS.added ? 'added' : m === CS.wholesale ? 'wholesale' : m === CS.empty ? 'empty' : 'open');
     });
   }
 
