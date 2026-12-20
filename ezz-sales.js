@@ -681,7 +681,10 @@
     if (menu) { quizButton(menu, 'menu'); return; }
     if (card.querySelector('.ezzs')) return;
     var tx = card.querySelector('.ezz-text');
-    if (!tx || tx.querySelector('.ezz-typing') || card.querySelector('.ezz-slide')) return;
+    if (!tx || card.querySelector('.ezz-slide')) return;
+    // v0.10: في صفحة المنتج الاقتراحات بتتحط وعز لسه بيكتب، فتظهر مع الرسالة نفسها مش بعدها
+    var mid0 = card.getAttribute('data-ezz-id') || '';
+    if (tx.querySelector('.ezz-typing') && !(mid0.indexOf('p:') === 0 && /^\/products\/.+/.test(path))) return;
     var T0 = C.texts || {}, tt = tx.textContent || '';
     if (Q && ((T0.idle && T0.idle.text && tt.indexOf(T0.idle.text) === 0) || (T0.helloNew && T0.helloNew.sub && tt.indexOf(T0.helloNew.sub) > -1))) {
       var ctas = card.querySelector('.ezz-ctas');
@@ -730,10 +733,13 @@
         if (!pre) { dropSkel(card); return; }
         var p = pre.p, c = pre.c, LOW = S.lowStock == null ? 5 : S.lowStock;
         // ١) المخزون قليل فعلًا: سطر صغير تحت رسالة عز
-        if (p && LOW && p.stock > 0 && p.stock <= LOW && card.contains(tx) && !card.querySelector('.ezzs-note')) {
+        if (p && LOW && p.stock > 0 && p.stock <= LOW) (function addLow(n) {
+          // سطر «باقي منه» بيتحط بعد ما عز يخلّص كتابة الرسالة (عشان الكتابة ما تمسحوش)
+          if (!card.contains(tx) || card.querySelector('.ezzs-note')) return;
+          if (tx.querySelector('.ezz-typing')) { if (n < 25) setTimeout(function () { addLow(n + 1); }, 80); return; }
           tx.insertAdjacentHTML('beforeend', '<span class="ezzs-note">' + esc(TX.lowStock.replace('{n}', p.stock)) + '</span>');
           track('low_stock', pid + ':' + p.stock);
-        }
+        })(0);
         // الاقتراحات تحت رسالة مساعدة المنتج بس، مش تحت رسالة عرض (عشان العميل ما يفتكرش إن الاقتراح جزء من العرض)
         if (!wantRecs) return;
         var r = pre.r; dropSkel(card);
