@@ -1,4 +1,4 @@
-/*! عز البيّاع — إضافة النصايح لعز · v0.7
+/*! عز البيّاع — إضافة النصايح لعز · v0.8
     ملف منفصل: ما بيغيّرش ezz.js ولا إعداداته. بيقرا window.EZZ_CONFIG وwindow.EZZ_SALES.
     بيشتغل بس لو:
       - EZZ_SALES.enabled = true
@@ -68,6 +68,8 @@
   var TX = Object.assign({
     productTitle: '💡 ناس كثير تاخذ معه',
     similarTitle: '☕ قهوة مختصة ممكن تعجبك',
+    syrupCoffeeTitle: '☕ نكهات تانية تحلّي قهوتك',
+    syrupFruitTitle: '🍹 نكهات تانية لمشروباتك الباردة',
     cartTitle: '💡 يمشي مع اللي ضفته',
     altTitle: '💡 ممكن يعجبك كمان',
     gapTitle: '🚚 باقي لك {left} ريال على الشحن المجاني',
@@ -157,7 +159,8 @@
   var GROUPS = S.groups || [
     // v0.7: القهوة المختصة بتقترح قهوة مختصة تانية (نفس البلد الأول، وبعدين الأكثر مبيعًا)، مش حليب وسيروب
     { k: 'specialty', w: ['محاصيل', 'المختصة', 'محمصة'], similar: true },
-    { k: 'syrup', w: ['سيروب', 'سموذي'], with: ['milk', 'coffee', 'latte'] },
+    // v0.8: السيروب بيقترح سيروب من نفس العيلة (نكهات القهوة مع بعض، والفواكه مع بعض) بنكهة مختلفة، ونكهات القهوة معاها حليب باريستا
+    { k: 'syrup', w: ['سيروب', 'سموذي'], similar: true, family: true, extra: { coffee: 'milk' } },
     { k: 'latte', w: ['لاتيه', 'ماتشا', 'خليط المشروبات'], with: ['milk', 'syrup'] },
     { k: 'milk', w: ['حليب'], with: ['coffee', 'syrup', 'latte'] },
     { k: 'barista', w: ['البارستا', 'باريستا'], with: ['coffee', 'milk', 'syrup'] },
@@ -264,23 +267,47 @@
     for (var i = 0; i < ORIGINS.length; i++) if (ORIGINS[i].some(function (w) { return n.indexOf(w) > -1; })) return i;
     return -1;
   }
+  // v0.8 · السيروب: الأكثر مبيعًا (تقارير زد، يونيو–ديسمبر ٢٠٢٦). يتغيّر من الإعدادات بـ syrupTop
+  var SYRUP_TOP = (S.syrupTop || [
+    'bab003bd3a034f5cb8a27c3d4cb758bb', '5e531a7c11834a8eb10630a618ad8d97', 'dde4a98e0f554833a7d99bafeafa553a', '583957d7f2ad400b8f2a25aad98d2a2e',
+    '5b4a85c6da20495f86a38f6a31bbfad2', '60e6775369c64c2d96945fecad5c3ba1', '1c154722222540b9991f8a9356fa328e', 'e2fb76f026c440b2b597c1ec75bff30c',
+    '18ea868163374b4ba68a661cca19d0e2', 'b314b0f97c9a4b7f9d27431571f5aaf6', 'b4e9b073da124310b012cc0613d343a7', '2f9a7898de70405db0e6538f2434cda1',
+    '4b106296cb8b4fa5b375a4bfeea47101', '0d22c34694544ff4883cf5d7b8300d54', 'a0ef59727cb445f9ad6514e56d30f0dd', 'd5bf7d69159c49e58a620da3af887198'
+  ]).map(norm);
+  // عيلة السيروب ونكهته من الاسم: نكهات القهوة (فانيليا، كراميل، بندق…) ولا فواكه ومشروبات باردة
+  var COFFEE_FLAVORS = S.coffeeFlavors || ['فانيل', 'كراميل', 'بندق', 'توفي', 'موكا', 'شوك', 'قرفة', 'ايرش', 'إيرش', 'آيرش', 'كوكيز', 'لوز', 'جوز الهند', 'بسكو', 'قصب', 'مابل', 'هيل', 'زعفران', 'vanil', 'caramel', 'hazel'];
+  var FLAVORS = ['فانيل', 'كراميل مملح', 'كراميل', 'بندق', 'توفي', 'موكا', 'شوك', 'قرفة', 'جوز الهند', 'لوز', 'قصب', 'فراول', 'فرولة', 'خوخ', 'باشن', 'توت ازرق', 'توت أزرق', 'توت الاحمر', 'توت الأحمر', 'توت أحمر', 'توت الأسود', 'توت', 'موهيتو', 'ليمون', 'بلو', 'جراندين', 'رمان', 'بطيخ', 'كركد', 'مانجو', 'تفاح', 'كيوي', 'أناناس', 'اناناس', 'نعناع', 'شاي', 'مشكل'];
+  function familyOf(name) { var n = String(name || ''); return COFFEE_FLAVORS.some(function (w) { return n.indexOf(w) > -1; }) ? 'coffee' : 'fruit'; }
+  function flavorOf(name) { var n = String(name || ''); for (var i = 0; i < FLAVORS.length; i++) if (n.indexOf(FLAVORS[i]) > -1) return FLAVORS[i]; return ''; }
   function similarCands(bp, g) {
+    var top = g.k === 'syrup' ? SYRUP_TOP : TOP;
+    var fam = g.family && bp ? familyOf(bp.name) : '', flv = g.family && bp ? flavorOf(bp.name) : '';
+    var extraK = g.extra && fam && g.extra[fam];
     return catList().then(function (list) {
-      var cid = catFor(list, g);
-      return cid ? catProducts(cid, 40) : [];
-    }).then(function (ids) {
+      var cid = catFor(list, g), xid = extraK && GK[extraK] ? catFor(list, GK[extraK]) : null;
+      return Promise.all([cid ? catProducts(cid, 40) : [], xid ? catProducts(xid) : []]);
+    }).then(function (res) {
+      var ids = res[0], extra = res[1];
       // منتجات القسم جت من زد مع القايمة (محفوظة)، ومن الأكثر مبيعًا بنطلب أول ١٠ بس
-      var all = TOP.slice(0, 10).concat(ids.filter(function (x) { return TOP.slice(0, 10).indexOf(x) < 0; }));
+      var all = top.slice(0, 10).concat(ids.filter(function (x) { return top.slice(0, 10).indexOf(x) < 0; }));
       return Promise.all(all.slice(0, 40).map(function (id) { return product(id); })).then(function (ps) {
-        var o = originOf(bp && bp.name);
-        var ranked = ps.map(function (p, i) { return { p: p, i: i }; }).filter(function (x) { return x.p && (ids.indexOf(x.p.id) > -1 || groupOf(x.p) === g); });
+        var o = g.family ? -1 : originOf(bp && bp.name);
+        var ranked = ps.map(function (p, i) { return { p: p, i: i }; }).filter(function (x) {
+          if (!x.p || !(ids.indexOf(x.p.id) > -1 || groupOf(x.p) === g)) return false;
+          return !fam || familyOf(x.p.name) === fam;   // سيروب قهوة ما يقترحش فواكه، والعكس
+        });
         ranked.sort(function (a, b) {
-          var sa = o > -1 && originOf(a.p.name) === o ? 0 : 1, sb = o > -1 && originOf(b.p.name) === o ? 0 : 1;
+          var sa, sb;
+          if (g.family) { sa = flv && flavorOf(a.p.name) === flv ? 1 : 0; sb = flv && flavorOf(b.p.name) === flv ? 1 : 0; }   // نكهة مختلفة الأول
+          else { sa = o > -1 && originOf(a.p.name) === o ? 0 : 1; sb = o > -1 && originOf(b.p.name) === o ? 0 : 1; }
           return (sa - sb) || (a.i - b.i);
         });
-        return { g: g, ids: ranked.map(function (x) { return x.p.id; }), similar: true };
+        var out = ranked.map(function (x) { return x.p.id; });
+        // نكهات القهوة: حليب باريستا في التاني
+        if (extra && extra.length) out.splice(1, 0, extra[0]);
+        return { g: g, ids: out, similar: true, title: g.k === 'syrup' ? (fam === 'coffee' ? TX.syrupCoffeeTitle : TX.syrupFruitTitle) : TX.similarTitle };
       });
-    }).catch(function () { return { g: g, ids: TOP.slice(), similar: true }; });
+    }).catch(function () { return { g: g, ids: top.slice(), similar: true }; });
   }
   // اقتراحات من الأقسام اللي بتكمّل المنتج، واحد من كل قسم بالتناوب عشان الاقتراحات تبقى متنوعة
   function groupCands(bp) {
@@ -349,9 +376,9 @@
       // ٢) منتجات من الأقسام اللي بتكمّل نوع المنتج (سيروب ← حليب وقهوة، بطاطس ← صوصات ودجاج، …)
       return groupCands(bp).then(function (gc) {
         if (gc.similar) {
-          // القهوة المختصة: بنشيل اقتراحات الطلبات القديمة اللي مش قهوة (زي فشار مع قهوة)، ونحط القهوة المشابهة
-          sim = true; fill = false;
-          var keepPairs = cands.filter(function (x) { return TOP.indexOf(x) > -1 || gc.ids.indexOf(x) > -1; });
+          // القهوة المختصة والسيروب: بنشيل اقتراحات الطلبات القديمة اللي من نوع تاني (زي فشار مع قهوة)، ونحط المشابه
+          sim = gc.title || true; fill = false;
+          var keepPairs = cands.filter(function (x) { return gc.ids.indexOf(x) > -1; });
           cands.length = 0; keepPairs.forEach(push);
         }
         gc.ids.forEach(push);
@@ -378,7 +405,7 @@
       }
       if (!items.length) return null;
       var gap = fill && items.some(function (p) { return p.price >= left; });
-      return { kind: sim ? 'similar' : ctx === 'product' ? (alt ? 'alt' : 'product') : (alt ? 'alt' : 'cart'), items: items, left: left, fill: fill };
+      return { title: typeof sim === 'string' ? sim : null, kind: sim ? 'similar' : ctx === 'product' ? (alt ? 'alt' : 'product') : (alt ? 'alt' : 'cart'), items: items, left: left, fill: fill };
     });
     });
   }
@@ -422,7 +449,7 @@
 
   function recHtml(r) {
     if (!r || !r.items.length) return '';
-    var head = r.kind === 'resume' ? TX.resumeTitle : r.kind === 'deal' ? TX.dealTitle : r.kind === 'similar' ? TX.similarTitle : r.kind === 'product' ? TX.productTitle : r.kind === 'alt' ? TX.altTitle : r.kind === 'gap' ? t(TX.gapTitle, r.left) : TX.cartTitle;
+    var head = r.kind === 'resume' ? TX.resumeTitle : r.kind === 'deal' ? TX.dealTitle : r.kind === 'similar' ? (r.title || TX.similarTitle) : r.kind === 'product' ? TX.productTitle : r.kind === 'alt' ? TX.altTitle : r.kind === 'gap' ? t(TX.gapTitle, r.left) : TX.cartTitle;
     var cards = r.items.map(function (p) {
       var plus = p.options
         ? '<a class="ezzs-plus" href="' + esc(p.url) + '" data-ezzs-go="' + esc(p.id) + '" aria-label="اختار ' + esc(p.name) + '">›</a>'

@@ -1,4 +1,4 @@
-/*! عز — شخصية جوارد التفاعلية · v1.3
+/*! عز — شخصية جوارد التفاعلية · v1.4
     محرك عز: مش محتاج تعديل. كل النصوص والعروض في EZZ_CONFIG.
     يعتمد على window.EZZ_CONFIG، وعلى window.EZZ_ASSETS (اختياري) أو EZZ_CONFIG.assets كرابط للصور. */
 (function () {
@@ -22,6 +22,16 @@
   var PEEK = C.peek !== false, PEEK_MS = (C.peekSeconds || 7) * 1000;
   // تذكير الشحن المجاني برّه السلة بيظهر بس لما الباقي يبقى قليل (الافتراضي ٦٠ ريال)
   var SHIP_NEAR = C.shipNearAt == null ? 60 : C.shipNearAt;
+  // v1.4 · رمشة العين: صورة العينين مقفولة فوق وش عز (left, top, width, height بالنسبة لصورة الوضعية 280×398).
+  // think و write راسه مايلة فيهم، فمفيش رمشة. للإيقاف: blink: false
+  var EYES = C.blink === false ? {} : { wave: [36.43, 22.11, 22.14, 6.28], hips: [36.79, 21.36, 19.64, 5.78], present: [36.43, 22.11, 22.14, 6.28], thumbs: [35.71, 22.36, 22.14, 6.28] };
+  // v1.4 · رسالة صفحة المنتج حسب القسم أو اسم المنتج. أول واحدة تنطبق هي اللي بتظهر، والباقي بياخد texts.product.
+  // name = كلمات في اسم المنتج، cat = كلمات في مسار التصنيف (البريدكرامب)، not = كلمات لو موجودة في الاسم الرسالة ما تنطبقش
+  var TIPS = C.productTips || [
+    { key: 'fries', name: ['بطاطس'], any: ['مبهر', 'متبل', 'متبّل', 'حار', 'كاجون', 'بالبهارات', 'Seasoned', 'Spicy'], pose: 'thumbs', text: 'متبّلة وجاهزة، ما تحتاج بهارات 🍟' },
+    { key: 'cold', cat: ['المجمدات', 'المبردات', 'مجمد', 'مبرد', 'مفرزنات'], name: [], orName: ['مجمد', 'مبرد', 'مفرزن'], pose: 'present', text: 'ينشحن لك مبرّد عشان يوصلك زي ما هو 🧊' },
+    { key: 'coffee', cat: ['محاصيل القهوة', 'القهوة المختصة'], not: ['تركي', 'كبسول', 'سريعة'], pose: 'think', text: 'تبي أقولك وش نوع الطحنة اللي تناسبك؟ ☕', sub: 'إسبريسو: ناعمة · V60 وكيمكس: وسط · فرنش بريس: خشنة.' }
+  ];
   function asset(n) { var A = window.EZZ_ASSETS; return A && A[n] ? A[n] : (C.assets || '') + n + '.webp'; }
 
   /* ---------- storage (localStorage = across visits, sessionStorage = this visit) ---------- */
@@ -88,6 +98,7 @@
     '.ezz-root.lite.away{display:none}.ezz-root.lite .ezz-pose{display:none;transition:none}.ezz-root.lite .ezz-pose.on{display:block}.ezz-root.lite .ezz-lean{transition:none}.ezz-root.lite .ezz-shadow{display:none}' +
     '.ezz-pose{opacity:0;transition:opacity .15s linear;pointer-events:none}.ezz-pose.on{opacity:1}' +
     '.ezz-pose img{position:absolute;inset:0;width:100%;height:100%;user-select:none;-webkit-user-drag:none;margin:0;max-width:none}' +
+    '.ezz-pose img.ezz-eyes{right:auto;bottom:auto;opacity:0;pointer-events:none}.ezz-root.blink .ezz-pose.on img.ezz-eyes{opacity:1}' +
     '.ezz-arm{transform-origin:71.2% 34.3%}.ezz-root.waving .ezz-arm{animation:ezzW 2s ease-in-out 1}' +
     '.ezz-shadow{position:absolute;bottom:.5%;left:28%;width:44%;height:3%;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.2),rgba(0,0,0,0))}' +
     '.ezz-root.pop .ezz-act{animation:ezzP .5s cubic-bezier(.3,.6,.3,1)}' +
@@ -171,10 +182,11 @@
   function build() {
     var st = document.createElement('style'); st.id = 'ezz-style'; st.textContent = css; document.head.appendChild(st);
     root = document.createElement('div'); root.className = 'ezz-root' + (LITE ? ' lite' : '') + (RIGHT ? ' r' + (C.mirror === false ? '' : ' mirror') : ''); root.dataset.p = 'wave';
+    function eyes(p) { var e = EYES[p]; return e ? '<img class="ezz-eyes" alt="" loading="lazy" src="' + asset('eyes_' + p) + '" style="left:' + e[0] + '%;top:' + e[1] + '%;width:' + e[2] + '%;height:' + e[3] + '%">' : ''; }
     var layers = POSES.map(function (p) {
       return p === 'wave'
-        ? '<div class="ezz-pose on" data-p="wave"><img alt="" src="' + asset('wave_base') + '"><img class="ezz-arm" alt="" src="' + asset('wave_arm') + '"></div>'
-        : '<div class="ezz-pose" data-p="' + p + '"><img alt="" loading="lazy" src="' + asset(p) + '"></div>';
+        ? '<div class="ezz-pose on" data-p="wave"><img alt="" src="' + asset('wave_base') + '">' + eyes('wave') + '<img class="ezz-arm" alt="" src="' + asset('wave_arm') + '"></div>'
+        : '<div class="ezz-pose" data-p="' + p + '"><img alt="" loading="lazy" src="' + asset(p) + '">' + eyes(p) + '</div>';
     }).join('');
     root.innerHTML = '<div class="ezz-card" role="dialog" aria-live="polite" aria-label="رسالة من عز"></div>' +
       '<button class="ezz-peek" type="button" aria-live="polite"></button>' +
@@ -412,6 +424,22 @@
       }
     });
   }
+  // v1.4: رسالة صفحة المنتج حسب القسم (من البريدكرامب) أو اسم المنتج
+  function productTip() {
+    var name = productName || '', bc = document.querySelector('.breadcrumb, nav[aria-label*="breadcrumb" i], [class*="breadcrumb"]');
+    var cat = bc ? (bc.innerText || '').replace(/\s+/g, ' ') : '';
+    var has = function (t, ws) { return (ws || []).some(function (w) { return t.indexOf(w) > -1; }); };
+    for (var i = 0; i < TIPS.length; i++) {
+      var x = TIPS[i];
+      if (x.not && has(name, x.not)) continue;
+      var ok = true;
+      if (x.name && x.name.length && !has(name, x.name)) ok = false;
+      if (ok && x.any && !has(name, x.any)) ok = false;
+      if (ok && x.cat && x.cat.length && !has(cat, x.cat) && !(x.orName && has(name, x.orName))) ok = false;
+      if (ok) { track('product_tip', x.key || String(i)); return Object.assign({}, T.product, { pose: x.pose || (T.product || {}).pose, text: x.text, sub: x.sub || (T.product || {}).sub }); }
+    }
+    return T.product;
+  }
   function runPage() {
     page = detectPage();
     if (page === 'product') {
@@ -432,7 +460,7 @@
       later(first, function () {
         if (list.length === 1) say(Object.assign({ ms: 10000 }, list[0], { id: 'po:' + path, essential: true }), true);
         else if (list.length > 1) say({ id: 'po:' + path, essential: true, pose: list[0].pose || 'present', slides: list, ms: list.length * 5500 + 2500, badgeAfter: true }, true);
-        else say(Object.assign({ id: 'p:' + path, essential: true }, T.product), true);
+        else say(Object.assign({ id: 'p:' + path, essential: true }, productTip()), true);
         set(SS, 'greeted', true);
       });
       return;
@@ -451,7 +479,7 @@
   function hooks() {
     // add to cart: Zid calls window.zidAddCartEventTracking on every add (zid.cart itself can't be wrapped)
     var pendingAdd = 0;
-    function onAdd() { if (window.__ezzCheck) window.__ezzCheck(); track('add_to_cart_seen'); justAdded = pendingAdd = Date.now(); sawCart = false; setTimeout(function () { renderCartStrip(true); }, 1200); setTimeout(function () { renderCartStrip(true); }, 2500); setTimeout(flushAdd, 900); }
+    function onAdd() { try { pose('thumbs'); } catch (e) { } if (window.__ezzCheck) window.__ezzCheck(); track('add_to_cart_seen'); justAdded = pendingAdd = Date.now(); sawCart = false; setTimeout(function () { renderCartStrip(true); }, 1200); setTimeout(function () { renderCartStrip(true); }, 2500); setTimeout(flushAdd, 900); }
     var sawCart = false;
     try {
       var origTrack = window.zidAddCartEventTracking;
@@ -479,6 +507,7 @@
         if (!m) return;
         setTimeout(function () {
           var x = Object.assign({ id: 'added', peek: true }, m);
+          if (near) x.pose = 'present';   // v1.4: السلة قرّبت من الشحن المجاني: عز بيعرض
           if (prog) x.progress = { now: Math.min(c.total, goal), goal: goal, note: c.total.toFixed(2) + ' من ' + goal + ' ريال' };
           say(x, false, { left: left });
         }, sawCart ? 700 : 0);
@@ -486,7 +515,9 @@
     }
     // idle 25s
     var lastAct = Date.now(), idled = false;
-    (LITE ? ['touchstart'] : ['mousemove', 'scroll', 'touchstart', 'keydown']).forEach(function (ev) { addEventListener(ev, function () { lastAct = Date.now(); }, { passive: true }); });
+    var idlePosed = false;   // v1.4: العميل واقف من غير ما يعمل حاجة: عز بيفكّر، وأول ما يتحرك يرجع
+    (LITE ? ['touchstart'] : ['mousemove', 'scroll', 'touchstart', 'keydown']).forEach(function (ev) { addEventListener(ev, function () { lastAct = Date.now(); if (idlePosed) { idlePosed = false; if (cur === 'think' && !card.classList.contains('on')) pose('hips'); } }, { passive: true }); });
+    setInterval(function () { if (!idlePosed && Date.now() - lastAct > 25000 && document.visibilityState === 'visible' && cur !== 'think' && !card.classList.contains('on')) { idlePosed = true; pose('think'); } }, 2000);
     setInterval(function () { if (!idled && Date.now() - lastAct > 25000 && document.visibilityState === 'visible') { idled = true; say(Object.assign({ id: 'idle', act: 'menu' }, T.idle), true); } }, 2000);
     // exit intent (desktop)
     document.addEventListener('mouseout', function (e) { if (!e.relatedTarget && e.clientY < 8) say(Object.assign({ id: 'exit' }, T.exit), true); });
@@ -602,7 +633,21 @@
     st.textContent = 'html body .ezz-root.ezz-root .ezz-card{box-shadow:none!important;transition:none!important;transform:none!important;border-radius:10px!important;border-width:1px!important}.ezz-root *{animation:none!important;transition:none!important}';
     document.head.appendChild(st);
   }
-  function start() { if (MODE === 'plain') plainMode(); build(); setTimeout(mountRoot, 1500); setTimeout(mountRoot, 5000); place(); setTimeout(place, 1500); var rz; if (LITE) addEventListener('orientationchange', function () { setTimeout(place, 400); }); else addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(place, 250); }); watchOverlays(); runPage(); hooks(); if (MODE === 'debug') debugPanel(); }
+  // v1.4 · رمشة كل ٣–٦ ثواني (وأحيانًا رمشتين). بتشتغل بس لما الصفحة ظاهرة وعز ظاهر، ومجرد class بيتشال ويتحط
+  function blinkLoop() {
+    if (!Object.keys(EYES).length) return;
+    (function next() {
+      setTimeout(function () {
+        if (document.visibilityState === 'visible' && root && EYES[cur] && !/\b(min|away|pop)\b/.test(root.className)) {
+          root.classList.add('blink');
+          setTimeout(function () { root.classList.remove('blink'); }, 140);
+          if (Math.random() < .2) setTimeout(function () { root.classList.add('blink'); setTimeout(function () { root.classList.remove('blink'); }, 120); }, 320);
+        }
+        next();
+      }, 3000 + Math.random() * 3000);
+    })();
+  }
+  function start() { if (MODE === 'plain') plainMode(); build(); blinkLoop(); setTimeout(mountRoot, 1500); setTimeout(mountRoot, 5000); place(); setTimeout(place, 1500); var rz; if (LITE) addEventListener('orientationchange', function () { setTimeout(place, 400); }); else addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(place, 250); }); watchOverlays(); runPage(); hooks(); if (MODE === 'debug') debugPanel(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   window.Ezz = { say: say, track: track, reset: function () { ['visits', 'snooze'].forEach(function (k) { LS.removeItem('ezz_' + k); }); ['auto', 'last', 'seen', 'greeted', 'counted'].forEach(function (k) { SS.removeItem('ezz_' + k); }); } };
 })();
