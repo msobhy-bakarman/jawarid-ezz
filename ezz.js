@@ -215,7 +215,8 @@
     '.ezz-stage-fig .ezz-arm{transform-origin:71.2% 34.3%}.ezz-stage-fig img.ezz-eyes{inset:auto;opacity:0}' +
     '.ezz-stage-fig:after{content:"";position:absolute;bottom:-1%;left:24%;width:52%;height:4%;border-radius:50%;background:radial-gradient(closest-side,rgba(43,26,18,.22),rgba(43,26,18,0))}' +
     '.ezz-stage-av{position:fixed;left:0;top:0;border-radius:50%;overflow:hidden;border:3px solid #fff;background:var(--ezz-soft,#FFF4DC);box-shadow:0 0 0 2px var(--ezz-hook,#E76F51),0 8px 22px rgba(43,26,18,.3);opacity:0;pointer-events:none;transform-origin:50% 50%}' +
-    '.ezz-stage-av img{width:100%;height:100%;display:block;margin:0;max-width:none}' +
+    '.ezz-stage-av img{width:100%;height:100%;display:block;margin:0;max-width:none}.ezz-stage-av{border-style:solid;border-color:#fff}' +
+    '.ezz-stage-disc{position:absolute;border-radius:50%;background:var(--ezz-soft,#FFF4DC);opacity:0}' +
     '.ezz-root.dot.soft .ezz-dot{animation:ezzRing 2.4s ease-out .2s 2}' +
     '.ezz-root.shrink .ezz-dot{display:block;opacity:0;transform:scale(.6);transition:opacity .25s ease .35s,transform .45s cubic-bezier(.3,1.6,.5,1) .35s}.ezz-root.shrink.go .ezz-dot{opacity:1;transform:none}' +
     '@keyframes ezzDot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}' +
@@ -773,24 +774,44 @@
       stage.style.pointerEvents = 'none';
       // ١) الفقاعة تختفي
       say_.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-8px) scale(.92)' }], { duration: 220, easing: 'ease-in', fill: 'both' });
-      // ٢) جسم عز يصغر ناحية وشّه، ودايرة وشّه تظهر مكانه
-      var fr = fig.getBoundingClientRect(), d = fr.width * .42, cx = fr.left + fr.width * .475, cy = fr.top + fr.height * .2;
-      var av = stage.querySelector('.ezz-stage-av'); av.style.width = av.style.height = d + 'px';
-      var at = 'translate(' + (cx - d / 2) + 'px,' + (cy - d / 2) + 'px)';
-      fig.style.transformOrigin = '47.5% 20%';
-      fig.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.45)' }], { duration: 420, delay: 80, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'both' });
-      av.animate([{ opacity: 0, transform: at + ' scale(1.25)' }, { opacity: 1, transform: at + ' scale(1)' }], { duration: 380, delay: 200, easing: 'ease-out', fill: 'both' });
-      // ٣) الدايرة تطير للركن وتقعد مكان دايرة عز، والخلفية تختفي
-      var dr = root.querySelector('.ezz-dot').getBoundingClientRect();
-      var tx = dr.left + dr.width / 2 - d / 2, ty = dr.top + dr.height / 2 - d / 2, sc = dr.width / d;
-      var mx = (cx - d / 2 + tx) / 2 + (RIGHT ? 30 : -30), my = Math.min(cy - d / 2, ty) - 10;
-      var fly = av.animate([{ opacity: 1, transform: at + ' scale(1)' }, { opacity: 1, transform: 'translate(' + mx + 'px,' + my + 'px) scale(' + ((1 + sc) / 2) + ')', offset: .45 },
-        { opacity: 1, transform: 'translate(' + tx + 'px,' + ty + 'px) scale(' + sc + ')' }], { duration: 720, delay: 560, easing: 'cubic-bezier(.55,0,.25,1)', fill: 'both' });
-      bg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, delay: 520, easing: 'ease-in-out', fill: 'both' });
-      fly.finished.then(fin, fin);
-      function fin() {
+      // ٢) حركة واحدة ناعمة: عز كله بيصغر ويتحرك للركن، وفي نفس الوقت بيتقص على شكل دايرة حوالين راسه،
+      //    والحلقة البيضا بتظهر حواليه، فيقعد بالظبط مكان دايرة عز
+      var fr = fig.getBoundingClientRect(), fw = fr.width, hx = .475, hy = .2, r1 = fw * .27;
+      var cx = fr.left + fw * hx, cy = fr.top + fr.height * hy;
+      var dr = root.querySelector('.ezz-dot').getBoundingClientRect(), sc = dr.width / (2 * r1);
+      var dx = dr.left + dr.width / 2 - cx, dy = dr.top + dr.height / 2 - cy;
+      var disc = document.createElement('i'), ring = stage.querySelector('.ezz-stage-av');
+      disc.className = 'ezz-stage-disc'; disc.style.cssText = 'left:' + (fw * hx - r1) + 'px;top:' + (fr.height * hy - r1) + 'px;width:' + 2 * r1 + 'px;height:' + 2 * r1 + 'px';
+      fig.insertBefore(disc, fig.firstChild);
+      ring.innerHTML = ''; ring.style.cssText = 'left:' + (cx - r1) + 'px;top:' + (cy - r1) + 'px;width:' + 2 * r1 + 'px;height:' + 2 * r1 + 'px;border-width:' + (3 / sc) + 'px;box-shadow:0 0 0 ' + (2 / sc) + 'px var(--ezz-hook,#E76F51),0 ' + (6 / sc) + 'px ' + (16 / sc) + 'px rgba(43,26,18,.28);background:transparent';
+      var ez = 'cubic-bezier(.65,0,.25,1)', D = 780;
+      var org = (fw * hx) + 'px ' + (fr.height * hy) + 'px', mv = 'translate(' + dx + 'px,' + dy + 'px) scale(' + sc + ')';
+      fig.style.transformOrigin = org;
+      fig.animate([
+        { transform: 'none' },
+        { transform: 'translate(' + dx * .35 + 'px,' + dy * .35 + 'px) scale(' + (1 - (1 - sc) * .45) + ')', offset: .45 },
+        { transform: mv }], { duration: D, delay: 120, easing: ez, fill: 'both' });
+      // الدايرة بتقفل على راسه بالتدريج من رجليه لفوق (بتبدأ من مسافة رجليه، مش من برّه الشاشة)
+      fig.animate([{ clipPath: 'circle(' + fr.height * .86 + 'px at ' + org + ')' }, { clipPath: 'circle(' + r1 + 'px at ' + org + ')' }],
+        { duration: D * .62, delay: 120, easing: 'cubic-bezier(.45,0,.35,1)', fill: 'both' });
+      disc.animate([{ opacity: 0 }, { opacity: 0, offset: .25 }, { opacity: 1, offset: .65 }, { opacity: 1 }], { duration: D, delay: 120, easing: ez, fill: 'both' });
+      ring.style.transformOrigin = '50% 50%';
+      var fly = ring.animate([
+        { opacity: 0, transform: 'none' },
+        { opacity: .15, transform: 'translate(' + dx * .35 + 'px,' + dy * .35 + 'px) scale(' + (1 - (1 - sc) * .45) + ')', offset: .45 },
+        { opacity: .9, offset: .7 },
+        { opacity: 1, transform: mv }], { duration: D, delay: 120, easing: ez, fill: 'both' });
+      bg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 650, delay: 120, easing: 'ease-in-out', fill: 'both' });
+      fly.finished.then(function () {
+        // ٣) دايرة عز الحقيقية بتظهر تحتها، والنسخة اللي طارت بتختفي بهدوء
         if (!stage) return;
         root.classList.remove('staged', 'soft'); void root.offsetWidth; root.classList.add('soft');
+        var f2 = stage.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease-out', fill: 'both' });
+        f2.finished.then(fin, fin);
+      }, fin);
+      function fin() {
+        if (!stage) return;
+        if (root.classList.contains('staged')) { root.classList.remove('staged', 'soft'); void root.offsetWidth; root.classList.add('soft'); }
         stage.remove(); stage = null; syncHook(); if (then) then();
       }
     }
