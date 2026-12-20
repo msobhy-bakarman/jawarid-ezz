@@ -1,4 +1,4 @@
-/*! عز — شخصية جوارد التفاعلية · v1.6
+/*! عز — شخصية جوارد التفاعلية · v1.7
     محرك عز: مش محتاج تعديل. كل النصوص والعروض في EZZ_CONFIG.
     يعتمد على window.EZZ_CONFIG، وعلى window.EZZ_ASSETS (اختياري) أو EZZ_CONFIG.assets كرابط للصور. */
 (function () {
@@ -24,6 +24,11 @@
   var SHIP_NEAR = C.shipNearAt == null ? 60 : C.shipNearAt;
   // v1.6 · الموبايل: عز يظهر بحجمه أول مرة، وبعدين يدخل في دايرة صغيرة؛ الضغط عليها يرجّعه ويفتح الاقتراحات. للإيقاف: mobileDot: false
   var DOTM = C.mobileDot !== false && window.innerWidth < 768;
+  // v1.7 · ترحيب كبير على الموبايل: أول صفحة في الزيارة عز بيظهر كبير في نص الشاشة ويشاور ويرحّب،
+  // وبعد heroSeconds (٤٫٥) بيصغر ويطير لحد الدايرة في الركن. الضغط في أي مكان أو السكرول بيخلّيه يصغر على طول.
+  // للإيقاف والرجوع لسلوك v1.6: mobileHero: false
+  var HERO = DOTM && C.mobileHero !== false && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) && !!Element.prototype.animate;
+  var HERO_MS = (C.heroSeconds || 4.5) * 1000;
   // v1.4 · رمشة العين: صورة العينين مقفولة فوق وش عز (left, top, width, height بالنسبة لصورة الوضعية 280×398).
   // think و write راسه مايلة فيهم، فمفيش رمشة. للإيقاف: blink: false
   var EYES = C.blink === false ? {} : { wave: [36.43, 22.11, 22.14, 6.28], hips: [36.79, 21.36, 19.64, 5.78], present: [36.43, 22.11, 22.14, 6.28], thumbs: [35.71, 22.36, 22.14, 6.28] };
@@ -198,6 +203,21 @@
     '@keyframes ezzDotIn{from{opacity:0;transform:scale(.4) translateY(20px)}to{opacity:1;transform:none}}' +
     '@keyframes ezzRing{0%{box-shadow:0 0 0 2px var(--ezz-hook,#E76F51),0 0 0 2px rgba(231,111,81,.45),0 6px 16px rgba(43,26,18,.28)}100%{box-shadow:0 0 0 2px var(--ezz-hook,#E76F51),0 0 0 16px rgba(231,111,81,0),0 6px 16px rgba(43,26,18,.28)}}' +
     '.ezz-root.unfold .ezz-body{animation:ezzUnfold .35s cubic-bezier(.3,1.3,.5,1)}@keyframes ezzUnfold{from{opacity:0;transform:scale(.5) translateY(30px)}to{opacity:1;transform:none}}' +
+    /* v1.7 · الترحيب الكبير في نص الشاشة على الموبايل، وبعدين يصغر ويطير للدايرة */
+    '.ezz-root.staged{visibility:hidden!important}' +
+    '.ezz-stage{position:fixed;inset:0;z-index:9990;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:0 20px 6vh;direction:rtl;font-family:inherit;-webkit-tap-highlight-color:transparent}' +
+    '.ezz-stage-bg{position:absolute;inset:0;background:radial-gradient(circle at 50% 56%,rgba(255,244,220,.97) 0,rgba(255,248,238,.9) 32%,rgba(255,250,244,.78) 70%);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}' +
+    '.ezz-stage-say{position:relative;max-width:300px;background:#fff;border:2px solid var(--ezz-ink,#2B1A12);border-radius:20px;box-shadow:4px 4px 0 var(--ezz-ink,#2B1A12);padding:13px 18px 12px;text-align:center;color:var(--ezz-ink,#2B1A12)}' +
+    '.ezz-stage-say:after{content:"";position:absolute;bottom:-9px;left:50%;width:14px;height:14px;margin-left:-7px;background:#fff;border:2px solid var(--ezz-ink,#2B1A12);border-top:0;border-left:0;transform:rotate(45deg)}' +
+    '.ezz-stage-say b{display:block;font-size:19px;font-weight:900;line-height:1.4}.ezz-stage-say small{display:block;font-size:14px;font-weight:600;opacity:.75;margin-top:3px;line-height:1.5}' +
+    '.ezz-stage-fig{position:relative;width:min(54vw,215px);aspect-ratio:280/398}' +
+    '.ezz-stage-fig img{position:absolute;inset:0;width:100%;height:100%;margin:0;max-width:none;user-select:none;-webkit-user-drag:none}' +
+    '.ezz-stage-fig .ezz-arm{transform-origin:71.2% 34.3%}.ezz-stage-fig img.ezz-eyes{inset:auto;opacity:0}' +
+    '.ezz-stage-fig:after{content:"";position:absolute;bottom:-1%;left:24%;width:52%;height:4%;border-radius:50%;background:radial-gradient(closest-side,rgba(43,26,18,.22),rgba(43,26,18,0))}' +
+    '.ezz-stage-av{position:fixed;left:0;top:0;border-radius:50%;overflow:hidden;border:3px solid #fff;background:var(--ezz-soft,#FFF4DC);box-shadow:0 0 0 2px var(--ezz-hook,#E76F51),0 8px 22px rgba(43,26,18,.3);opacity:0;pointer-events:none;transform-origin:50% 50%}' +
+    '.ezz-stage-av img{width:100%;height:100%;display:block;margin:0;max-width:none}' +
+    '.ezz-root.dot.soft .ezz-dot{animation:ezzRing 2.4s ease-out .2s 2}' +
+    '.ezz-root.shrink .ezz-dot{display:block;opacity:0;transform:scale(.6);transition:opacity .25s ease .35s,transform .45s cubic-bezier(.3,1.6,.5,1) .35s}.ezz-root.shrink.go .ezz-dot{opacity:1;transform:none}' +
     '@keyframes ezzDot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}' +
     '@keyframes ezzWig{0%,100%{rotate:0deg}20%{rotate:-4deg}40%{rotate:4deg}60%{rotate:-3deg}80%{rotate:2deg}}' +
     '@media(max-width:767px){.ezz-peek{max-width:calc(100vw - var(--ezz-w) - 30px);font-size:12.5px;padding:6px 10px}}' +
@@ -259,7 +279,11 @@
     if (Date.now() < get(LS, 'snooze', 0)) root.classList.add('min');
     root.querySelector('.ezz-dot').addEventListener('click', tapDot);
     // الموبايل: أول صفحة في الزيارة عز بيظهر بحجمه، وبعد كده بيبدأ دايرة على طول
-    if (DOTM) { if (get(SS, 'dotted', false)) root.classList.add('dot'); else setTimeout(maybeDot, 9000); }
+    if (DOTM) {
+      if (get(SS, 'dotted', false)) root.classList.add('dot');
+      else if (HERO && !root.classList.contains('min')) heroIn();
+      else setTimeout(maybeDot, 9000);
+    }
     setTimeout(function () { root.classList.add('in'); }, 400);
   }
   // attach Ezz inside the theme's page wrapper (.mm-page) so the theme's popups, cart and search
@@ -713,9 +737,74 @@
     root.classList.remove('unfold'); root.classList.add('dot'); set(SS, 'dotted', true); track('dot');
     setTimeout(syncHook, 450);
   }
+  /* v1.7 · الترحيب الكبير في نص الشاشة → يصغر ويطير للدايرة */
+  var stage = null;
+  function heroIn() {
+    // عز نفسه بيستنى في الدايرة (مخفي) لحد ما الترحيب يخلص؛ الترحيب الكبير هو رسالة «أهلًا» بتاعة الزيارة
+    root.classList.add('dot', 'soft', 'staged');
+    var back = get(LS, 'visits', 0) >= 1, h = (back ? T.helloBack : T.helloNew) || {};
+    set(SS, 'dotted', true); set(SS, 'greeted', true);
+    var title = fill(h.text || '{greeting}! أنا عز 👋'), sub = h.sub ? fill(h.sub) : (C.heroSub || 'من فريق جوارد، وموجود هنا لو احتجت أي مساعدة');
+    var e = EYES.wave;
+    stage = document.createElement('div'); stage.className = 'ezz-stage'; stage.setAttribute('role', 'dialog'); stage.setAttribute('aria-label', 'ترحيب من عز');
+    stage.innerHTML = '<div class="ezz-stage-bg"></div>' +
+      '<div class="ezz-stage-say"><b>' + esc(title) + '</b><small>' + esc(sub) + '</small></div>' +
+      '<div class="ezz-stage-fig"><img alt="" src="' + asset('wave_base') + '">' +
+      (e ? '<img class="ezz-eyes" alt="" src="' + asset('eyes_wave') + '" style="left:' + e[0] + '%;top:' + e[1] + '%;width:' + e[2] + '%;height:' + e[3] + '%">' : '') +
+      '<img class="ezz-arm" alt="" src="' + asset('wave_arm') + '"></div>' +
+      '<div class="ezz-stage-av"><img alt="" src="' + asset('avatar') + '"></div>';
+    var th = getComputedStyle(root); ['--ezz-ink', '--ezz-soft', '--ezz-hook'].forEach(function (v) { var x = th.getPropertyValue(v); if (x) stage.style.setProperty(v, x.trim()); });
+    document.body.appendChild(stage);
+    var bg = stage.querySelector('.ezz-stage-bg'), say_ = stage.querySelector('.ezz-stage-say'), fig = stage.querySelector('.ezz-stage-fig'),
+      arm = stage.querySelector('.ezz-arm'), eye = stage.querySelector('.ezz-eyes');
+    var spring = 'cubic-bezier(.2,1.35,.4,1)', T0 = [];
+    bg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: 'ease-out', fill: 'both' });
+    fig.animate([{ opacity: 0, transform: 'translateY(60px) scale(.55)' }, { opacity: 1, transform: 'none' }], { duration: 750, delay: 120, easing: spring, fill: 'both' });
+    say_.animate([{ opacity: 0, transform: 'translateY(14px) scale(.85)' }, { opacity: 1, transform: 'none' }], { duration: 550, delay: 520, easing: spring, fill: 'both' });
+    function waveArm(d) { T0.push(setTimeout(function () { arm.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-9deg)', offset: .15 }, { transform: 'rotate(6deg)', offset: .32 }, { transform: 'rotate(-9deg)', offset: .5 }, { transform: 'rotate(6deg)', offset: .68 }, { transform: 'rotate(-3deg)', offset: .85 }, { transform: 'rotate(0)' }], { duration: 1700, easing: 'ease-in-out' }); }, d)); }
+    waveArm(650); waveArm(2700);
+    if (eye) T0.push(setTimeout(function () { eye.animate([{ opacity: 0 }, { opacity: 1, offset: .3 }, { opacity: 1, offset: .7 }, { opacity: 0 }], { duration: 180 }); }, 2300));
+    track('hero');
+    var done = false, y0 = scrollY;
+    function onScroll() { if (Math.abs(scrollY - y0) > 40) out('scroll'); }
+    function out(why, then) {
+      if (done) return; done = true; T0.forEach(clearTimeout); removeEventListener('scroll', onScroll);
+      if (why !== 'auto') track('hero_skip', why);
+      stage.style.pointerEvents = 'none';
+      // ١) الفقاعة تختفي
+      say_.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-8px) scale(.92)' }], { duration: 220, easing: 'ease-in', fill: 'both' });
+      // ٢) جسم عز يصغر ناحية وشّه، ودايرة وشّه تظهر مكانه
+      var fr = fig.getBoundingClientRect(), d = fr.width * .42, cx = fr.left + fr.width * .475, cy = fr.top + fr.height * .2;
+      var av = stage.querySelector('.ezz-stage-av'); av.style.width = av.style.height = d + 'px';
+      var at = 'translate(' + (cx - d / 2) + 'px,' + (cy - d / 2) + 'px)';
+      fig.style.transformOrigin = '47.5% 20%';
+      fig.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.45)' }], { duration: 420, delay: 80, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'both' });
+      av.animate([{ opacity: 0, transform: at + ' scale(1.25)' }, { opacity: 1, transform: at + ' scale(1)' }], { duration: 380, delay: 200, easing: 'ease-out', fill: 'both' });
+      // ٣) الدايرة تطير للركن وتقعد مكان دايرة عز، والخلفية تختفي
+      var dr = root.querySelector('.ezz-dot').getBoundingClientRect();
+      var tx = dr.left + dr.width / 2 - d / 2, ty = dr.top + dr.height / 2 - d / 2, sc = dr.width / d;
+      var mx = (cx - d / 2 + tx) / 2 + (RIGHT ? 30 : -30), my = Math.min(cy - d / 2, ty) - 10;
+      var fly = av.animate([{ opacity: 1, transform: at + ' scale(1)' }, { opacity: 1, transform: 'translate(' + mx + 'px,' + my + 'px) scale(' + ((1 + sc) / 2) + ')', offset: .45 },
+        { opacity: 1, transform: 'translate(' + tx + 'px,' + ty + 'px) scale(' + sc + ')' }], { duration: 720, delay: 560, easing: 'cubic-bezier(.55,0,.25,1)', fill: 'both' });
+      bg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, delay: 520, easing: 'ease-in-out', fill: 'both' });
+      fly.finished.then(fin, fin);
+      function fin() {
+        if (!stage) return;
+        root.classList.remove('staged', 'soft'); void root.offsetWidth; root.classList.add('soft');
+        stage.remove(); stage = null; syncHook(); if (then) then();
+      }
+    }
+    stage.addEventListener('click', function (ev) {
+      // الضغط على عز أو الفقاعة: يصغر ويفتح القايمة؛ الضغط في أي مكان تاني: يصغر بس
+      var onEzz = ev.target.closest('.ezz-stage-fig,.ezz-stage-say');
+      if (onEzz) { track('hero_tap'); out('tap', function () { setTimeout(tapDot, 120); }); } else out('backdrop');
+    });
+    addEventListener('scroll', onScroll, { passive: true });
+    T0.push(setTimeout(function () { out('auto'); }, HERO_MS));
+  }
   function tapDot() {
     track('dot_tap'); clearTimeout(dotT);
-    root.classList.remove('dot'); root.classList.remove('unfold'); void root.offsetWidth; root.classList.add('unfold');
+    root.classList.remove('dot', 'soft', 'staged'); root.classList.remove('unfold'); void root.offsetWidth; root.classList.add('unfold');
     if (peekMsg && peekEl.classList.contains('on')) return openPeek();
     if (page === 'product') return openProduct();
     if (hook && !hookDone) { track('hook_tap', hook.key); hideHook(true); try { return hook.run(); } catch (e) { } }
