@@ -1,4 +1,4 @@
-/*! عز — شخصية جوارد التفاعلية · v1.4
+/*! عز — شخصية جوارد التفاعلية · v1.5
     محرك عز: مش محتاج تعديل. كل النصوص والعروض في EZZ_CONFIG.
     يعتمد على window.EZZ_CONFIG، وعلى window.EZZ_ASSETS (اختياري) أو EZZ_CONFIG.assets كرابط للصور. */
 (function () {
@@ -162,6 +162,17 @@
     '.ezz-peek b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:800}' +
     '.ezz-root.r .ezz-peek{left:auto;right:calc(var(--ezz-w)*.82);border-radius:16px 16px 4px 16px;box-shadow:-3px 3px 0 var(--ezz-ink);transform-origin:100% 100%}' +
     '.ezz-root.min .ezz-peek{display:none!important}' +
+    // v1.5 · «الطُعم»: كبسولة صغيرة فوق راس عز فيها سبب يخلّي العميل يدوس (عرض، اقتراحات، جهّزلي طلبي، الشحن)
+    '.ezz-hook{position:absolute;bottom:calc(var(--ezz-w)*1.44 + 2px);right:50%;transform:translateX(50%) translateY(6px) scale(.9);opacity:0;pointer-events:none;white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis;background:var(--ezz-hook,#E76F51);color:#fff;border:0;border-radius:99px;padding:6px 11px 6px 12px;font-weight:800;font-size:12.5px;line-height:1.2;font-family:inherit;box-shadow:0 4px 14px rgba(231,111,81,.35),0 0 0 2px #fff;cursor:pointer;transition:opacity .25s,transform .3s cubic-bezier(.3,1.5,.5,1);direction:rtl}' +
+    '.ezz-hook:after{content:"";position:absolute;bottom:-5px;left:50%;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:var(--ezz-hook,#E76F51)}' +
+    '.ezz-hook i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#fff;margin-left:6px;vertical-align:1px;animation:ezzDot 1.6s ease-in-out infinite}' +
+    '.ezz-root.hook .ezz-hook{opacity:1;pointer-events:auto;transform:translateX(50%)}' +
+    '.ezz-root.hook.wig .ezz-hook{animation:ezzWig .9s ease-in-out 1}' +
+    '.ezz-root.r .ezz-hook{right:0;transform:translateY(6px) scale(.9);transform-origin:100% 100%}.ezz-root.r.hook .ezz-hook{transform:none}.ezz-root.r .ezz-hook:after{left:auto;right:calc(var(--ezz-w)*.5 - 5px);margin-left:0}' +
+    '.ezz-root.min .ezz-hook,.ezz-root.away .ezz-hook{display:none}' +
+    '@media(max-width:767px){.ezz-hook{font-size:11.5px;padding:5px 9px 5px 10px;max-width:170px}}' +
+    '@keyframes ezzDot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}' +
+    '@keyframes ezzWig{0%,100%{rotate:0deg}20%{rotate:-4deg}40%{rotate:4deg}60%{rotate:-3deg}80%{rotate:2deg}}' +
     '@media(max-width:767px){.ezz-peek{max-width:calc(100vw - var(--ezz-w) - 30px);font-size:12.5px;padding:6px 10px}}' +
     (C.hideThemeWhatsapp ? '.whatsapp-icon{display:none!important}' : '') +
     (C.hideLoyaltyButton ? '.loyalty_button_footer{display:none!important}' : '') +
@@ -178,7 +189,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
   /* ---------- DOM ---------- */
-  var root, body, card, peekEl, peekMsg = null, peekT, cur = 'wave', hideT, pageAuto = 0, seen = get(SS, 'seen', []);
+  var hookEl, hook = null, hookDone = false, root, body, card, peekEl, peekMsg = null, peekT, cur = 'wave', hideT, pageAuto = 0, seen = get(SS, 'seen', []);
   function build() {
     var st = document.createElement('style'); st.id = 'ezz-style'; st.textContent = css; document.head.appendChild(st);
     root = document.createElement('div'); root.className = 'ezz-root' + (LITE ? ' lite' : '') + (RIGHT ? ' r' + (C.mirror === false ? '' : ' mirror') : ''); root.dataset.p = 'wave';
@@ -190,6 +201,7 @@
     }).join('');
     root.innerHTML = '<div class="ezz-card" role="dialog" aria-live="polite" aria-label="رسالة من عز"></div>' +
       '<button class="ezz-peek" type="button" aria-live="polite"></button>' +
+      '<button class="ezz-hook" type="button"></button>' +
       '<div class="ezz-body" tabindex="0" role="button" aria-label="كلّم عز"><div class="ezz-shadow"></div>' +
       '<div class="ezz-lean"><div class="ezz-act"><div class="ezz-breath">' + layers + '</div></div></div><span class="ezz-badge">1</span></div>' +
       '<button class="ezz-tab" aria-label="رجّع عز"><img alt="" src="' + asset('avatar') + '"></button>';
@@ -200,6 +212,8 @@
     mountRoot();
     body = root.querySelector('.ezz-body'); card = root.querySelector('.ezz-card'); card.style.display = 'none';
     peekEl = root.querySelector('.ezz-peek');
+    hookEl = root.querySelector('.ezz-hook');
+    hookEl.addEventListener('click', function () { if (!hook) return; track('hook_tap', hook.key); hideHook(true); try { hook.run(); } catch (e) { openMenu(); } });
     peekEl.addEventListener('click', openPeek);
     body.addEventListener('click', function () { if (peekEl.classList.contains('on') && peekMsg) return openPeek(); openMenu(); });
     body.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openMenu(); } });
@@ -285,7 +299,7 @@
     }
     set(SS, 'last', { t: Date.now(), p: path });
     if (PEEK && (auto || m.peek) && !m.full) return showPeek(m, extra, auto);
-    hidePeek();
+    hidePeek(); root.classList.remove('hook');
     stopSlides();
     pose(m.pose);
     var ctas = ctasHtml(m);
@@ -326,7 +340,7 @@
   }
   /* ---------- الفقاعة الصغيرة (v1.3) ---------- */
   function showPeek(m, extra, auto) {
-    close(); pose(m.pose);
+    close(); pose(m.pose); root.classList.remove('hook');
     var many = m.slides && m.slides.length > 1;
     var head = many ? '🎁 عندي ' + m.slides.length + ' عروض لك' : fill(m.text, extra);
     var more = many || m.sub || m.cta || m.wa || m.act || m.progress || /^p:/.test(m.id || '');
@@ -342,6 +356,7 @@
   }
   function hidePeek() {
     if (!peekEl) return;
+    setTimeout(syncHook, 300);
     clearTimeout(peekT); peekEl.classList.remove('on');
     peekT = setTimeout(function () { if (!peekEl.classList.contains('on')) { peekEl.style.display = 'none'; peekMsg = null; } }, 220);
   }
@@ -354,7 +369,7 @@
   }
   var cardT;
   function close() {
-    card.classList.remove('on'); stopSlides();
+    card.classList.remove('on'); stopSlides(); setTimeout(syncHook, 320);
     clearTimeout(cardT);
     cardT = setTimeout(function () { if (!card.classList.contains('on')) { card.style.display = 'none'; card.innerHTML = ''; } }, 260);
   }
@@ -595,6 +610,7 @@
       root.classList.toggle('away', o);   // always follow the real state, so Ezz can never stay hidden by mistake
       if (o) { close(); hidePeek(); }
       if (o && sideCart()) renderCartStrip(false);
+      syncHook();
     }
     var tt = [];
     function soon() { tt.forEach(clearTimeout); tt = [120, 450, 1200, 2600].map(function (d) { return setTimeout(check, d); }); }
@@ -634,6 +650,46 @@
     document.head.appendChild(st);
   }
   // v1.4 · رمشة كل ٣–٦ ثواني (وأحيانًا رمشتين). بتشتغل بس لما الصفحة ظاهرة وعز ظاهر، ومجرد class بيتشال ويتحط
+  /* ---------- v1.5 · الطُعم: سبب واضح للضغط على عز ---------- */
+  // بيظهر بعد ما الترحيب/الفقاعة تخلص، ويختفي وكارت عز مفتوح. بيهزّ نفسه هزة خفيفة كل ١٥ ثانية (٣ مرات بالكتير في الصفحة).
+  var HT = Object.assign({ ship: '🚚 باقي {left} ريال وتشحن ببلاش', recs: '👀 وش يمشي معه؟', tip: '💡 عندي معلومة عنه', offers1: '🎁 عندي عرض لك', offers: '🎁 عندي {n} عروض لك', quiz: '🛒 أجهّز طلبك في سؤالين', help: '👋 أساعدك تختار؟' }, C.hookTexts || {});
+  function openProduct() {
+    var m = Object.assign({ id: 'p:' + path, essential: true }, productTip(), { full: true, ms: 0 });
+    if (!m.act) { m.act = 'menu'; m.actLabel = C.moreLabel || 'خيارات أكثر'; }
+    say(m, false);
+  }
+  function activeOffers() { var n = new Date().toISOString().slice(0, 10); return (C.offers || []).filter(function (o) { return o.start <= n && n <= o.end; }); }
+  function pickHook() {
+    var S2 = window.EzzSales;
+    return cart().then(function (c) {
+      var goal = C.freeShippingAt || 250, left = goal - c.total;
+      if (page !== 'cart' && c.qty && left > 0 && left <= SHIP_NEAR) return { key: 'ship', label: HT.ship.replace('{left}', Math.ceil(left)), run: function () { say(Object.assign({ id: 'added', pose: 'present', full: true, ms: 0, progress: { now: c.total, goal: goal, note: c.total.toFixed(2) + ' من ' + goal + ' ريال' } }, T.afterCartLeft || T.cartLeft), false, { left: left }); } };
+      if (page === 'product' && S2) return { key: 'recs', label: HT.recs, run: openProduct };
+      if (page === 'product' && productTip() !== T.product) return { key: 'tip', label: HT.tip, run: openProduct };
+      var n = activeOffers().length;
+      if (n && page !== 'cart') return { key: 'offers', label: n > 1 ? HT.offers.replace('{n}', n) : HT.offers1, run: showOffers };
+      if (S2 && S2.startQuiz && page !== 'cart') return { key: 'quiz', label: HT.quiz, run: function () { S2.startQuiz('hook'); } };
+      return { key: 'help', label: HT.help, run: openMenu };
+    }).catch(function () { return { key: 'help', label: HT.help, run: openMenu }; });
+  }
+  function hideHook(forPage) { if (root) root.classList.remove('hook'); if (forPage) hookDone = true; }
+  var hookReady = false, wigN = 0;
+  function syncHook() {
+    if (!hookEl || !hook || hookDone || !hookReady) return;
+    var busy = card.classList.contains('on') || peekEl.classList.contains('on') || /\b(min|away)\b/.test(root.className);
+    if (busy) { root.classList.remove('hook'); return; }
+    if (!root.classList.contains('hook')) { root.classList.add('hook'); track('hook_show', hook.key); }
+  }
+  function startHook() {
+    if (C.hook === false) return;
+    setTimeout(function () {
+      pickHook().then(function (h) { hook = h; hookEl.innerHTML = '<i></i>' + esc(h.label); hookEl.setAttribute('aria-label', h.label); hookReady = true; syncHook(); });
+    }, (C.hookDelay || 9) * 1000);
+    setInterval(function () {
+      if (!root.classList.contains('hook') || wigN >= 3 || document.visibilityState !== 'visible') return;
+      wigN++; root.classList.remove('wig'); void root.offsetWidth; root.classList.add('wig'); setTimeout(function () { root.classList.remove('wig'); }, 950);
+    }, 15000);
+  }
   function blinkLoop() {
     if (!Object.keys(EYES).length) return;
     (function next() {
@@ -647,7 +703,7 @@
       }, 3000 + Math.random() * 3000);
     })();
   }
-  function start() { if (MODE === 'plain') plainMode(); build(); blinkLoop(); setTimeout(mountRoot, 1500); setTimeout(mountRoot, 5000); place(); setTimeout(place, 1500); var rz; if (LITE) addEventListener('orientationchange', function () { setTimeout(place, 400); }); else addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(place, 250); }); watchOverlays(); runPage(); hooks(); if (MODE === 'debug') debugPanel(); }
+  function start() { if (MODE === 'plain') plainMode(); build(); blinkLoop(); startHook(); setTimeout(mountRoot, 1500); setTimeout(mountRoot, 5000); place(); setTimeout(place, 1500); var rz; if (LITE) addEventListener('orientationchange', function () { setTimeout(place, 400); }); else addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(place, 250); }); watchOverlays(); runPage(); hooks(); if (MODE === 'debug') debugPanel(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   window.Ezz = { say: say, track: track, reset: function () { ['visits', 'snooze'].forEach(function (k) { LS.removeItem('ezz_' + k); }); ['auto', 'last', 'seen', 'greeted', 'counted'].forEach(function (k) { SS.removeItem('ezz_' + k); }); } };
 })();

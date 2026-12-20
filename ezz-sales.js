@@ -328,26 +328,37 @@
     }).catch(function () { return { g: g, ids: top.slice(), similar: true }; });
   }
   // v0.9 · القسم الأدق للمنتج (أعمق تصنيف مش عام)
-  function leafCat(bp) {
+  function leafCat(bp, g) {
     var c = (bp && bp.cids || []).filter(function (x) { return x && x.id && !isMeta(x.n); });
-    c.sort(function (a, b) { return b.d - a.d; });
-    return c[0] || null;
+    // الأول: تصنيف من نفس نوع المنتج (مش تصنيف ماركة زي «جفان» اللي تحت السيروب)، وبعدين الأعمق
+    var same = g ? c.filter(function (x) { return groupOf({ cats: [x.n] }) === g; }) : [];
+    var pool = same.length ? same : c;
+    pool.sort(function (a, b) { return b.d - a.d; });
+    return pool[0] || null;
   }
   // v0.9 · الاقتراحات: منتجات من نفس القسم الأدق (الأكثر مبيعًا)، ومعاها منتج واحد بيكمّلها لو المجموعة ليها comp
   // (بطاطس/دجاج/لحوم ← صوص، لاتيه ← حليب، قهوة ← سيروب، آيسكريم ← توبينج، حليب ← قهوة)
   function groupCands(bp) {
     var g = groupOf(bp);
     if (g && g.similar) return similarCands(bp, g);
-    var leaf = leafCat(bp);
+    var leaf = leafCat(bp, g);
     if (!leaf) return Promise.resolve({ g: g, ids: [] });
     return catList().then(function (list) {
       var compCid = g && g.comp && GK[g.comp] ? catFor(list, GK[g.comp]) : null;
       return Promise.all([catProducts(leaf.id), compCid && compCid !== leaf.id ? catProducts(compCid) : []]);
     }).then(function (res) {
-      var ids = res[0].filter(function (x) { return x !== (bp && bp.id); }), comp = res[1];
-      var out = ids.slice();
-      if (comp && comp.length) out.splice(1, 0, comp[0]);
-      return { g: g, ids: out, comp: comp && comp.length ? comp[0] : null, same: true };
+      var ids = res[0].filter(function (x) { return x !== (bp && bp.id); }), comp = res[1] || [];
+      // السيروب اللي بيكمّل قهوة/لاتيه لازم يكون نكهة قهوة (فانيليا، كراميل…) مش فراولة
+      if (g && g.comp === 'syrup') return Promise.all(comp.slice(0, 16).map(function (x) { return product(x); })).then(function (ps) {
+        var c1 = ps.filter(function (p) { return p && familyOf(p.name) === 'coffee'; })[0];
+        return done(c1 ? c1.id : null);
+      });
+      return done(comp[0] || null);
+      function done(cid) {
+        var out = ids.slice();
+        if (cid) out.splice(1, 0, cid);
+        return { g: g, ids: out, comp: cid, same: true };
+      }
     }).catch(function () { return { g: g, ids: [] }; });
   }
 
