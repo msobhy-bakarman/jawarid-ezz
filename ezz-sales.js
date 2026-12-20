@@ -1,4 +1,4 @@
-/*! عز البيّاع — إضافة النصايح لعز · v0.6
+/*! عز البيّاع — إضافة النصايح لعز · v0.7
     ملف منفصل: ما بيغيّرش ezz.js ولا إعداداته. بيقرا window.EZZ_CONFIG وwindow.EZZ_SALES.
     بيشتغل بس لو:
       - EZZ_SALES.enabled = true
@@ -67,6 +67,7 @@
   var B = S.bundle || null, BIDS = B && B.products ? B.products.map(norm) : [];
   var TX = Object.assign({
     productTitle: '💡 ناس كثير تاخذ معه',
+    similarTitle: '☕ قهوة مختصة ممكن تعجبك',
     cartTitle: '💡 يمشي مع اللي ضفته',
     altTitle: '💡 ممكن يعجبك كمان',
     gapTitle: '🚚 باقي لك {left} ريال على الشحن المجاني',
@@ -154,6 +155,8 @@
   // لو التصنيفات اتغيّرت أو اتنقلت، طالما الاسم فيه نفس الكلمة، عز يفضل يفهمها. منتج مالوش مجموعة بياخد «منتجات مشابهة» من زد.
   // الترتيب مهم: المجموعة الأدق الأول (مثلًا «التوبينج» قبل «الصوصات»).
   var GROUPS = S.groups || [
+    // v0.7: القهوة المختصة بتقترح قهوة مختصة تانية (نفس البلد الأول، وبعدين الأكثر مبيعًا)، مش حليب وسيروب
+    { k: 'specialty', w: ['محاصيل', 'المختصة', 'محمصة'], similar: true },
     { k: 'syrup', w: ['سيروب', 'سموذي'], with: ['milk', 'coffee', 'latte'] },
     { k: 'latte', w: ['لاتيه', 'ماتشا', 'خليط المشروبات'], with: ['milk', 'syrup'] },
     { k: 'milk', w: ['حليب'], with: ['coffee', 'syrup', 'latte'] },
@@ -231,11 +234,11 @@
   }
   // منتجات تصنيف (المتوفرة بس)، محفوظة ربع ساعة. زد بيرجعها بنفس ترتيب المتجر.
   var listP = {};
-  function catProducts(cid) {
+  function catProducts(cid, size) {
     if (listP[cid]) return listP[cid];
     var saved = ss('l_' + cid, null);
     if (saved && Date.now() - saved.at < 900000) return (listP[cid] = Promise.resolve(saved.ids));
-    listP[cid] = Promise.resolve().then(function () { return zid.products.list({ categories: cid, per_page: S.perCategory || 16 }); }).then(function (r) {
+    listP[cid] = Promise.resolve().then(function () { return zid.products.list({ categories: cid, per_page: size || S.perCategory || 16 }); }).then(function (r) {
       var d = r && (r.data || r), arr = (d && (d.results || d.products || d.data)) || [], ids = [];
       arr.forEach(function (x) {
         if (!x || !x.id) return;
@@ -247,9 +250,42 @@
     }).catch(function (e) { log('منتجات التصنيف', cid, e); delete listP[cid]; return []; });
     return listP[cid];
   }
+  // v0.7 · القهوة المختصة: ترتيب المبيعات الحقيقي (من تقارير زد، يونيو–ديسمبر ٢٠٢٦). يتغيّر من الإعدادات بـ specialtyTop
+  var TOP = (S.specialtyTop || [
+    'd653b79215bc43cba042dbab2613352b', 'da7730621aa640ab835aa8c9d8e746b6', '5ec63df8ff4e426d9456950ca2fc6db9', '35453d633e244d03a299c249429588a8',
+    'b935e53d1cb94b71bda4c820669f3bff', '32bb4acc77d5412696603d42bd17bdb6', 'ae88bcd5b0064e849c3cc227e054c170', '96a57b2347ad4a6a84ff824871213748',
+    '38a51c43f43546d9864bae9be182ab31', 'cfcc12bf41744c538808d31a55158e7b', 'fb0d2f48e32c43218609ff65f5880573', '0eb65d1dbd7c41669801896ce0e3f1ac',
+    '87aabc34997148bf92bcb76507da530a', 'd7f3009f1c064206aec0220fecbda961', '6ea87d47983640459bb2ebc751d22ea2', '18462b30c6b9484abb192ab1a0e1e58d'
+  ]).map(norm);
+  // بلد المحصول من اسم المنتج (عشان إثيوبي يقترح إثيوبي الأول)
+  var ORIGINS = [['ثيوب', 'ethiop'], ['كولومب', 'colomb'], ['برازيل', 'brazil'], ['كوستا', 'costa'], ['سلفادور', 'salvador'], ['ندونيس', 'indones'], ['يمن', 'حراز', 'yemen'], ['كيني', 'kenya'], ['بنما', 'panama'], ['هندوراس', 'hondur'], ['رواند', 'rwanda'], ['بيرو', 'peru'], ['واتيمال', 'guatem'], ['نيكارا', 'nicara']];
+  function originOf(name) {
+    var n = String(name || '').toLowerCase();
+    for (var i = 0; i < ORIGINS.length; i++) if (ORIGINS[i].some(function (w) { return n.indexOf(w) > -1; })) return i;
+    return -1;
+  }
+  function similarCands(bp, g) {
+    return catList().then(function (list) {
+      var cid = catFor(list, g);
+      return cid ? catProducts(cid, 40) : [];
+    }).then(function (ids) {
+      // منتجات القسم جت من زد مع القايمة (محفوظة)، ومن الأكثر مبيعًا بنطلب أول ١٠ بس
+      var all = TOP.slice(0, 10).concat(ids.filter(function (x) { return TOP.slice(0, 10).indexOf(x) < 0; }));
+      return Promise.all(all.slice(0, 40).map(function (id) { return product(id); })).then(function (ps) {
+        var o = originOf(bp && bp.name);
+        var ranked = ps.map(function (p, i) { return { p: p, i: i }; }).filter(function (x) { return x.p && (ids.indexOf(x.p.id) > -1 || groupOf(x.p) === g); });
+        ranked.sort(function (a, b) {
+          var sa = o > -1 && originOf(a.p.name) === o ? 0 : 1, sb = o > -1 && originOf(b.p.name) === o ? 0 : 1;
+          return (sa - sb) || (a.i - b.i);
+        });
+        return { g: g, ids: ranked.map(function (x) { return x.p.id; }), similar: true };
+      });
+    }).catch(function () { return { g: g, ids: TOP.slice(), similar: true }; });
+  }
   // اقتراحات من الأقسام اللي بتكمّل المنتج، واحد من كل قسم بالتناوب عشان الاقتراحات تبقى متنوعة
   function groupCands(bp) {
     var g = groupOf(bp);
+    if (g && g.similar) return similarCands(bp, g);
     if (!g || !g.with || !g.with.length) return Promise.resolve({ g: g, ids: [] });
     return catList().then(function (list) {
       var cids = g.with.map(function (k) { return GK[k] ? catFor(list, GK[k]) : null; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
@@ -306,11 +342,18 @@
     function push(x) { if (x && !inCart[x] && no.indexOf(x) < 0 && x !== pid && x !== main && cands.indexOf(x) < 0) cands.push(x); }
     // ١) منتجات العملاء بيشتروها مع بعض فعلًا (من طلبات المتجر)
     base.forEach(function (b) { (PAIRS[b] || []).forEach(push); });
-    var fill = ctx !== 'product' && left > 0 && light;
-    var alt = false;
+    // v0.7: جوه السلة الجانبية الموقع بيعرض شريط الشحن، فعز ما بيدوّرش على «منتج يوصّلك للشحن»
+    var fill = ctx === 'cart' && left > 0 && light;
+    var alt = false, sim = false;
     return (main ? product(main) : Promise.resolve(null)).then(function (bp) {
       // ٢) منتجات من الأقسام اللي بتكمّل نوع المنتج (سيروب ← حليب وقهوة، بطاطس ← صوصات ودجاج، …)
       return groupCands(bp).then(function (gc) {
+        if (gc.similar) {
+          // القهوة المختصة: بنشيل اقتراحات الطلبات القديمة اللي مش قهوة (زي فشار مع قهوة)، ونحط القهوة المشابهة
+          sim = true; fill = false;
+          var keepPairs = cands.filter(function (x) { return TOP.indexOf(x) > -1 || gc.ids.indexOf(x) > -1; });
+          cands.length = 0; keepPairs.forEach(push);
+        }
         gc.ids.forEach(push);
         // ٣) مفيش ولا حاجة: منتجات مشابهة من نفس القسم (زد بيطلّعها لوحده)
         if (!cands.length && bp && bp.rel && bp.rel.length) { alt = true; bp.rel.forEach(push); }
@@ -335,7 +378,7 @@
       }
       if (!items.length) return null;
       var gap = fill && items.some(function (p) { return p.price >= left; });
-      return { kind: ctx === 'product' ? (alt ? 'alt' : 'product') : (gap && ctx === 'strip' ? 'gap' : alt ? 'alt' : 'cart'), items: items, left: left, fill: fill };
+      return { kind: sim ? 'similar' : ctx === 'product' ? (alt ? 'alt' : 'product') : (alt ? 'alt' : 'cart'), items: items, left: left, fill: fill };
     });
     });
   }
@@ -379,7 +422,7 @@
 
   function recHtml(r) {
     if (!r || !r.items.length) return '';
-    var head = r.kind === 'resume' ? TX.resumeTitle : r.kind === 'deal' ? TX.dealTitle : r.kind === 'product' ? TX.productTitle : r.kind === 'alt' ? TX.altTitle : r.kind === 'gap' ? t(TX.gapTitle, r.left) : TX.cartTitle;
+    var head = r.kind === 'resume' ? TX.resumeTitle : r.kind === 'deal' ? TX.dealTitle : r.kind === 'similar' ? TX.similarTitle : r.kind === 'product' ? TX.productTitle : r.kind === 'alt' ? TX.altTitle : r.kind === 'gap' ? t(TX.gapTitle, r.left) : TX.cartTitle;
     var cards = r.items.map(function (p) {
       var plus = p.options
         ? '<a class="ezzs-plus" href="' + esc(p.url) + '" data-ezzs-go="' + esc(p.id) + '" aria-label="اختار ' + esc(p.name) + '">›</a>'
@@ -535,7 +578,7 @@
       quizButton(ctas, tt.indexOf((T0.idle || {}).text || '\u0000') === 0 ? 'idle' : 'hello');
       if (card.querySelector('[data-ezzs-quiz]')) return;
     }
-    if (card.querySelector('.ezz-progress')) {
+    if (card.querySelector('.ezz-progress') || card.getAttribute('data-ezz-id') === 'added') {
       if (Date.now() - quizDoneAt < 20000) return;
       busy = true;
       readCart().then(function (c) {
@@ -601,11 +644,24 @@
     }
   }
   // السلة الجانبية: الاقتراحات تحت رسالة عز، بعد ما عز يخلّص رسم رسالته
-  var stripSeen = 0, stripBusy = false, stripLast = null;
+  var stripSeen = 0, stripBusy = false, stripLast = null, stripSig = '';
+  // بصمة السلة الجانبية: الكميات والمجموع. لو اتغيّرت (العميل زوّد أو نقّص أو مسح) الاقتراحات بتتحسب من جديد
+  function sideSig(sc) {
+    var q = [].map.call(sc.querySelectorAll('input'), function (i) { return i.value; }).join(',');
+    var txt = (sc.innerText || '').replace(/\s+/g, ' ');
+    return q + '|' + txt.slice(-160);
+  }
   function scanStrip() {
-    var st = document.querySelector('.block-side-cart.show .ezz-cartstrip');
-    if (!st) { stripSeen = 0; stripLast = null; return; }
+    var sc = document.querySelector('.block-side-cart.show');
+    var st = sc && sc.querySelector('.ezz-cartstrip');
+    if (!st) { stripSeen = 0; stripLast = null; stripSig = ''; return; }
     if (!stripSeen) stripSeen = Date.now();
+    var sig = sideSig(sc);
+    if (stripSig && sig !== stripSig && !stripBusy) {
+      stripLast = null; stripSeen = Date.now() - 600;
+      var oldBox = st.querySelector('.ezzs'); if (oldBox) oldBox.parentNode.removeChild(oldBox);
+    }
+    stripSig = sig;
     if (stripBusy || st.querySelector('.ezzs')) return;
     var inner = st.lastElementChild; if (!inner) return;
     // عز بيعيد رسم شريطه مرة أو مرتين بعد الإضافة: لو مسح الاقتراحات بنرجّعها على طول من غير ما نسأل زد تاني
@@ -616,7 +672,7 @@
       return suggest(c, 'strip').then(function (r) {
         if (r && !inner.querySelector('.ezzs')) { var h = recHtml(r); stripLast = { at: Date.now(), html: h }; inner.insertAdjacentHTML('beforeend', h); shown(r, 'strip'); }
       });
-    }).catch(function (e) { log('السلة الجانبية', e); }).then(function () { stripBusy = false; });
+    }).catch(function (e) { log('السلة الجانبية', e); }).then(function () { stripBusy = false; var s2 = document.querySelector('.block-side-cart.show'); if (s2) stripSig = sideSig(s2); });
   }
 
   /* ---------- الإضافة للسلة ---------- */
