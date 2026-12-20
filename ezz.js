@@ -569,10 +569,13 @@
       if (!m) return;
       var el = body.querySelector('.ezz-cartstrip') || document.createElement('div');
       el.className = 'ezz-cartstrip';
+      // v1.5.1: لو عز البيّاع حاطط اقتراحات جوه الشريط، بنحتفظ بيها وإحنا بنعيد رسمه (عشان ما ترمشش)
+      var keepRecs = el.querySelector('.ezzs'); if (keepRecs) keepRecs.parentNode.removeChild(keepRecs);
       var waText = m.wa ? (m.wa + (c.qty >= (C.wholesaleQty || 10) ? ' (' + c.qty + ' قطعة)' : '')) : null;
       el.innerHTML = '<img alt="" src="' + asset('avatar') + '"><div><b>' + esc(m.text) + '</b>' + (m.sub ? '<small>' + esc(m.sub) + '</small>' : '') +
         (waText ? '<a href="' + esc('https://wa.me/' + C.whatsapp + '?text=' + encodeURIComponent(waText)) + '" target="_blank" rel="noopener" data-ezz="cart_whatsapp">' + WA + esc(m.waLabel || 'كلّمني واتساب') + '</a>' : '') + '</div>';
       if (!el.parentNode) body.insertBefore(el, body.firstChild);
+      if (keepRecs && el.lastElementChild) el.lastElementChild.appendChild(keepRecs);
       var a = el.querySelector('a'); if (a) a.onclick = function () { track('whatsapp', 'cart_strip'); };
       if (!old) track('cart_strip', m === CS.added ? 'added' : m === CS.wholesale ? 'wholesale' : m === CS.empty ? 'empty' : 'open');
     });
