@@ -1,4 +1,4 @@
-/*! عز البيّاع — إضافة النصايح لعز · v0.11
+/*! عز البيّاع — إضافة النصايح لعز · v0.12
     ملف منفصل: ما بيغيّرش ezz.js ولا إعداداته. بيقرا window.EZZ_CONFIG وwindow.EZZ_SALES.
     بيشتغل بس لو:
       - EZZ_SALES.enabled = true
@@ -84,6 +84,9 @@
     quizBack: 'غيّر اختياري',
     quizTotal: 'الإجمالي',
     quizAddAll: 'ضيف الكل للسلة',
+    quizAddSel: 'ضيف المختار للسلة ({n})',
+    quizPickOne: 'اختار منتج واحد على الأقل',
+    quizHint: 'شيل العلامة عن اللي ما تبيه، أو غيّر الكمية.',
     quizFree: '🚚 ومع سلتك الحالية، الشحن علينا',
     quizLeft: 'باقي {left} ريال على الشحن المجاني',
     quizDone: 'جهّزت لك سلتك 👌',
@@ -488,6 +491,30 @@
     '.ezzs-q{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}' +
     '.ezzs .ezzs-ch{border:1.5px solid var(--ezz-line,#E8D3B0);background:#fff;border-radius:12px;padding:9px 10px;margin:0;font-weight:700;font-size:13px;line-height:1.4;text-align:right;color:var(--ezz-ink,#2B1A12);cursor:pointer;font-family:inherit;box-shadow:none}' +
     '.ezzs .ezzs-ch:hover{border-color:var(--ezz-ink,#2B1A12)}' +
+    '.ezzs .ezzs-ch.wide{grid-column:1/-1;background:#fff4ee;border-color:#f0b9a5;text-align:center}' +
+    // v0.12: زرار «ضيف للسلة» ثابت تحت الكارت وهو بيتعمله سكرول، وعلى الموبايل رسالة «خلّني أجهّز لك طلبك» بتستخبى لما السلة تظهر
+    '.ezzs .ezzs-all{position:sticky;bottom:0;z-index:2;box-shadow:0 -10px 12px 2px #fff!important}' +
+    '@media(max-width:767px){.ezz-card:has(.ezzs-sel) .ezz-text{display:none}.ezz-card:has(.ezzs-sel) .ezzs-quiz{margin-top:0;padding-top:0;border-top:0}}' +
+    '.ezzs-sumnote{font-style:normal;font-size:10.5px;font-weight:700;color:#5b8db8;margin-right:4px}' +
+    '.ezzs-sel .ezzs-rt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}' +
+    '.ezzs-sel .ezzs-rt b{flex:none}.ezzs-sel .ezzs-rt span{font-size:11.5px}' +
+    '.ezzs .ezzs-tick{flex:none;width:22px;height:22px;border-radius:7px;border:1.5px solid var(--ezz-line,#E8D3B0);background:#fff!important;color:transparent!important;font-size:13px;font-weight:900;line-height:1;padding:0;margin:0;cursor:pointer;box-shadow:none;display:grid;place-items:center}' +
+    '.ezzs-sel.on .ezzs-tick{background:var(--ezz-ok,#4FA36B)!important;border-color:var(--ezz-ok,#4FA36B);color:#fff!important}' +
+    '.ezzs-sel:not(.on) img,.ezzs-sel:not(.on) .ezzs-rt{opacity:.4}.ezzs-sel:not(.on) .ezzs-rt b{text-decoration:line-through}' +
+    '.ezzs-qty{flex:none;display:flex;align-items:center;gap:2px;border:1px solid var(--ezz-line,#E8D3B0);border-radius:9px;padding:1px}' +
+    '.ezzs-qty i{font-style:normal;font-weight:800;font-size:12px;min-width:16px;text-align:center}' +
+    '.ezzs .ezzs-qty button{width:22px;height:22px;border:0;border-radius:7px;background:transparent!important;color:var(--ezz-ink,#2B1A12)!important;font-size:15px;font-weight:800;line-height:1;padding:0;margin:0;cursor:pointer;box-shadow:none}' +
+    '.ezzs .ezzs-qty button[disabled]{opacity:.3;cursor:default}' +
+    '.ezzs-sel:not(.on) .ezzs-qty{opacity:.35}' +
+    // v0.12: اقتراحات السلة الجانبية على الموبايل سطر واحد بيتسحب بالعرض (بدل ٣ كروت كبيرة)
+    '@media(max-width:767px){.ezz-cartstrip .ezzs{margin-top:6px;padding-top:6px}.ezz-cartstrip .ezzs-top{margin-bottom:6px}' +
+    '.ezz-cartstrip .ezzs-list{display:flex;overflow-x:auto;gap:8px;scroll-snap-type:x mandatory;padding-bottom:2px;scrollbar-width:none}.ezz-cartstrip .ezzs-list::-webkit-scrollbar{display:none}' +
+    '.ezz-cartstrip .ezzs-c{position:relative;flex:0 0 72%;max-width:210px;display:grid;grid-template-columns:52px 1fr;column-gap:8px;align-items:center;scroll-snap-align:start;background:#fff;border-radius:12px;padding:6px;box-shadow:0 0 0 1px var(--ezz-line,#E8D3B0)}' +
+    '.ezz-cartstrip .ezzs-imgwrap{grid-row:1/4;position:static}.ezz-cartstrip .ezzs .ezzs-img{width:52px;box-shadow:none}' +
+    '.ezz-cartstrip .ezzs-c b{margin:0;padding-left:32px;font-size:11.5px}.ezz-cartstrip .ezzs-c span,.ezz-cartstrip .ezzs-c em{padding-left:32px}' +
+    '.ezz-cartstrip .ezzs .ezzs-plus{top:50%;bottom:auto;left:6px;transform:translateY(-50%);width:28px;height:28px;font-size:17px}}' +
+    // الكمبيوتر: كارت السلة الجاهزة ما يطلعش برّه الشاشة القصيرة، ويتعمله سكرول من جوه
+    '@media(min-width:768px){.ezz-card:has(.ezzs-quiz){max-height:calc(100vh - 24px - var(--ezz-w)*1.32);overflow-y:auto;overscroll-behavior:contain}}' +
     '.ezzs-r{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px dashed var(--ezz-line,#E8D3B0)}' +
     '.ezzs-r img{width:36px;height:36px;border-radius:9px;object-fit:contain;background:#fff;box-shadow:0 0 0 1px var(--ezz-line,#E8D3B0);border:0;animation:none;margin:0;flex:none}' +
     '.ezzs-r b{flex:1;min-width:0;font-size:12px;font-weight:700;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}' +
@@ -564,7 +591,7 @@
   function quizStep1() {
     quizState = {};
     quizBox('<div class="ezzs-top"><span class="ezzs-h">' + esc(Q.question || 'وش ناوي تسوّي؟') + '</span></div><div class="ezzs-q">' +
-      Q.options.map(function (o, i) { return '<button type="button" class="ezzs-ch" data-ezzs-q1="' + i + '">' + esc(o.label) + '</button>'; }).join('') + '</div>');
+      Q.options.map(function (o, i) { return '<button type="button" class="ezzs-ch' + (o.wide ? ' wide' : '') + '" data-ezzs-q1="' + i + '">' + esc(o.label) + '</button>'; }).join('') + '</div>');
   }
   function quizStep2(i) {
     var o = Q.options[i]; quizState.o = o; track('quiz_answer', o.key || o.label);
@@ -586,19 +613,51 @@
           '<button type="button" class="ezzs-back" data-ezzs-qback="1">' + esc(TX.quizBack) + '</button>');
         return;
       }
-      var after = res[1].total + total, left = GOAL - after;
-      var ship = left <= 0 && res[1].weight + list.reduce(function (s, l) { return s + l.p.g * l.qty; }, 0) <= MAXG ? '<div class="ezzs-sub">' + esc(TX.quizFree) + '</div>' : left > 0 ? '<div class="ezzs-sub left">' + esc(t(TX.quizLeft, left)) + '</div>' : '';
+      quizState.cart = res[1];
+      list.forEach(function (l) { l.on = true; l.max = Math.max(l.qty, Math.min(l.p.stock, 20)); });
       quizBox('<div class="ezzs-top"><span class="ezzs-h">' + esc(kit.title || kit.label) + '</span></div>' +
-        list.map(function (l) { return '<div class="ezzs-r">' + (l.p.img ? '<img alt="" src="' + esc(l.p.img) + '">' : '') + '<b>' + esc(l.p.name) + '</b><span>' + (l.qty > 1 ? l.qty + ' × ' : '') + money(l.p.price) + ' ر.س</span></div>'; }).join('') +
-        (kit.note ? '<div class="ezzs-sub">' + esc(kit.note) + '</div>' : '') +
-        '<div class="ezzs-sum"><span>' + esc(TX.quizTotal) + '</span><span>' + money(total) + ' ر.س</span></div>' + ship +
-        '<button type="button" class="ezzs-all" data-ezzs-qall="1">' + esc(TX.quizAddAll) + '</button>' +
+        list.map(function (l, k) {
+          return '<div class="ezzs-r ezzs-sel on" data-ezzs-row="' + k + '">' +
+            '<button type="button" class="ezzs-tick" data-ezzs-tick="' + k + '" aria-pressed="true" aria-label="اختيار">✓</button>' +
+            (l.p.img ? '<img alt="" src="' + esc(l.p.img) + '">' : '') +
+            '<div class="ezzs-rt"><b>' + esc(l.p.name) + '</b><span>' + money(l.p.price) + ' ر.س</span></div>' +
+            '<div class="ezzs-qty"><button type="button" data-ezzs-qd="' + k + '" aria-label="أقل">−</button><i>' + l.qty + '</i><button type="button" data-ezzs-qi="' + k + '" aria-label="أكثر">+</button></div></div>';
+        }).join('') +
+        '<div class="ezzs-sum"><span>' + esc(TX.quizTotal) + (kit.note ? ' <em class="ezzs-sumnote">' + esc(kit.note) + '</em>' : '') + '</span><span data-ezzs-total></span></div><div data-ezzs-ship></div>' +
+        '<button type="button" class="ezzs-all" data-ezzs-qall="1"></button>' +
         '<button type="button" class="ezzs-back" data-ezzs-qback="1">' + esc(TX.quizBack) + '</button>');
+      quizRecalc();
       track('quiz_result', (quizState.o && quizState.o.key || '') + ':' + (kit.key || '') + ':' + Math.round(total));
     }).catch(function (e) { log('جهّزلي طلبي', e); quizStep1(); });
   }
+  // v0.12: السلة الجاهزة اختيارية: العميل يشيل اللي ما يبيه ويغيّر الكمية، والإجمالي يتحسب على طول
+  function quizRecalc() {
+    var box = card.querySelector('.ezzs-quiz'); if (!box) return;
+    var list = quizState.list || [], cart = quizState.cart || { total: 0, weight: 0 };
+    var sel = list.filter(function (l) { return l.on; });
+    var total = sel.reduce(function (s, l) { return s + l.p.price * l.qty; }, 0);
+    var g = sel.reduce(function (s, l) { return s + l.p.g * l.qty; }, 0);
+    var left = GOAL - (cart.total + total);
+    list.forEach(function (l, k) {
+      var r = box.querySelector('[data-ezzs-row="' + k + '"]'); if (!r) return;
+      r.classList.toggle('on', l.on); r.querySelector('.ezzs-tick').setAttribute('aria-pressed', l.on ? 'true' : 'false');
+      r.querySelector('.ezzs-qty i').textContent = l.qty;
+      r.querySelector('[data-ezzs-qd]').disabled = !l.on || l.qty <= 1;
+      r.querySelector('[data-ezzs-qi]').disabled = !l.on || l.qty >= l.max;
+    });
+    var tt = box.querySelector('[data-ezzs-total]'); if (tt) tt.textContent = money(total) + ' ر.س';
+    var sh = box.querySelector('[data-ezzs-ship]');
+    if (sh) sh.innerHTML = !sel.length ? '' : left <= 0 && cart.weight + g <= MAXG ? '<div class="ezzs-sub">' + esc(TX.quizFree) + '</div>' : left > 0 ? '<div class="ezzs-sub left">' + esc(t(TX.quizLeft, left)) + '</div>' : '';
+    var b = box.querySelector('[data-ezzs-qall]');
+    if (b && b.textContent !== '…') {
+      b.disabled = !sel.length;
+      b.textContent = !sel.length ? TX.quizPickOne : sel.length === list.length ? TX.quizAddAll : TX.quizAddSel.replace('{n}', sel.length);
+    }
+  }
+  function quizTick(k) { var l = (quizState.list || [])[k]; if (!l) return; l.on = !l.on; quizRecalc(); }
+  function quizQty(k, d) { var l = (quizState.list || [])[k]; if (!l || !l.on) return; l.qty = Math.max(1, Math.min(l.max, l.qty + d)); quizRecalc(); }
   function quizAddAll(btn) {
-    var list = quizState.list || []; if (!list.length) return;
+    var all = quizState.list || [], list = all.filter(function (l) { return l.on; }); if (!list.length) return;
     btn.disabled = true; btn.textContent = '…';
     var ok = 0;
     addAt = Date.now();
@@ -606,7 +665,7 @@
       return pr.then(function () { return zid.cart.addProduct({ product_id: l.p.id, quantity: l.qty }); }).then(function (r) { if (!(r && (r.status === 'error' || r.success === false))) ok++; }, function (e) { log('إضافة', l.p.id, e); });
     }, Promise.resolve()).then(function () {
       addAt = Date.now();
-      track('quiz_add_all', ok + '/' + list.length);
+      track('quiz_add_all', ok + '/' + list.length + '/' + all.length + (list.length < all.length ? ' -' + all.filter(function (l) { return !l.on; }).map(function (l) { return l.p.id.slice(0, 8); }).join(',') : ''));
       trackValue('quiz_add', list.reduce(function (s, l) { return s + l.p.price * l.qty; }, 0), list.map(function (l) { return l.p.id; }).join(','));
       refreshTheme('quiz');
       return readCart();
@@ -854,12 +913,15 @@
   function onClick(e) {
     if (e.target.closest && e.target.closest('[data-ezzs-b2b]')) { track('whatsapp', 'b2b_heavy'); return; }
     if (e.target.closest && e.target.closest('[data-ezzs-cartgo]')) { track('cta', 'cart_reminder'); return; }
-    var q = e.target.closest && e.target.closest('[data-ezzs-quiz],[data-ezzs-q1],[data-ezzs-q2],[data-ezzs-qback],[data-ezzs-qall]');
+    var q = e.target.closest && e.target.closest('[data-ezzs-quiz],[data-ezzs-q1],[data-ezzs-q2],[data-ezzs-qback],[data-ezzs-qall],[data-ezzs-tick],[data-ezzs-qd],[data-ezzs-qi]');
     if (q) {
       e.preventDefault(); e.stopPropagation(); lastEngage = Date.now();
       if (q.dataset.ezzsQuiz) return startQuiz(q.dataset.ezzsQuiz);
       if (q.dataset.ezzsQ1 != null) return quizStep2(+q.dataset.ezzsQ1);
       if (q.dataset.ezzsQ2 != null) return quizResult(quizState.o.choices[+q.dataset.ezzsQ2]);
+      if (q.dataset.ezzsTick != null) return quizTick(+q.dataset.ezzsTick);
+      if (q.dataset.ezzsQd != null) return quizQty(+q.dataset.ezzsQd, -1);
+      if (q.dataset.ezzsQi != null) return quizQty(+q.dataset.ezzsQi, 1);
       if (q.dataset.ezzsQback) return quizStep1();
       if (q.dataset.ezzsQall && !q.disabled) return quizAddAll(q);
       return;

@@ -1,4 +1,4 @@
-/*! عز — شخصية جوارد التفاعلية · v1.7
+/*! عز — شخصية جوارد التفاعلية · v1.8
     محرك عز: مش محتاج تعديل. كل النصوص والعروض في EZZ_CONFIG.
     يعتمد على window.EZZ_CONFIG، وعلى window.EZZ_ASSETS (اختياري) أو EZZ_CONFIG.assets كرابط للصور. */
 (function () {
@@ -158,6 +158,8 @@
     '.ezz-cartstrip b{display:block;font-size:14.5px;line-height:1.5}.ezz-cartstrip small{display:block;font-size:12.5px;color:#6d5a4c;line-height:1.5}' +
     '.ezz-cartstrip a{display:inline-flex;align-items:center;gap:5px;margin-top:6px;background:#25D366;color:#fff!important;border-radius:9px;padding:4px 10px;font-size:12.5px;font-weight:800;text-decoration:none!important}' +
     '.ezz-cartstrip a svg{width:14px;height:14px}' +
+    // v1.8: شريط السلة على الموبايل أصغر: الأفاتار والعنوان أصغر، والسطر التاني بيستخبى لما يكون فيه اقتراحات
+    '@media(max-width:767px){.ezz-cartstrip{margin:2px 2px 10px;padding:8px 10px;gap:8px;box-shadow:2px 2px 0 var(--ezz-ink,#2B1A12)}.ezz-cartstrip>img{width:30px;height:30px}.ezz-cartstrip>div{flex:1;min-width:0}.ezz-cartstrip b{font-size:13px}.ezz-cartstrip:has(.ezzs) small{display:none}}' +
     '@keyframes ezzIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}' +
     '@keyframes ezzHi{0%,100%{transform:rotate(0)}20%,60%{transform:rotate(-8deg)}40%,80%{transform:rotate(6deg)}}' +
     '.ezz-chip{display:inline-block;background:var(--ezz-brand,#C15546);color:#fff;border-radius:99px;padding:1px 9px;font-size:11.5px;font-weight:800;margin-bottom:4px}' +
@@ -633,7 +635,9 @@
       var waText = m.wa ? (m.wa + (big ? ' (' + c.qty + ' قطعة)' : '')) : null;
       el.innerHTML = '<img alt="" src="' + asset('avatar') + '"><div><b>' + esc(m.text) + '</b>' + (m.sub ? '<small>' + esc(m.sub) + '</small>' : '') +
         (waText ? '<a href="' + esc('https://wa.me/' + C.whatsapp + '?text=' + encodeURIComponent(waText)) + '" target="_blank" rel="noopener" data-ezz="cart_whatsapp">' + WA + esc(m.waLabel || 'كلّمني واتساب') + '</a>' : '') + '</div>';
-      if (!el.parentNode) body.insertBefore(el, body.firstChild);
+      // v1.8: على الموبايل الشريط بيتحط جوّه قايمة المنتجات (اللي بتعمل سكرول)، عشان ما يضغطهاش ويخفي منتجات العميل
+      var host = innerWidth < 768 && body.querySelector('.cart-list') || body;
+      if (el.parentNode !== host) host.insertBefore(el, host.firstChild);
       if (keepRecs && el.lastElementChild) el.lastElementChild.appendChild(keepRecs);
       var a = el.querySelector('a'); if (a) a.onclick = function () { track('whatsapp', 'cart_strip'); };
       el.setAttribute('data-m', m === CS.added ? 'added' : m === CS.wholesale ? 'wholesale' : m === CS.empty ? 'empty' : 'open');
