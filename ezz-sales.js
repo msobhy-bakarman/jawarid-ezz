@@ -141,7 +141,7 @@
     'كاليبوت', 'هيركو', 'دينوفا', 'كليتا', 'ليتوال', 'داون', 'بيلكولاد', 'تشوك كونسبت', 'ايغوبيل', 'ستار', 'بيلافروتا', 'جرانارلو', 'الري', 'فيم', 'تابل',
     'دي ال سي', 'وينرز', 'موكافي', 'فليفرز', 'لافازا', 'البرو', 'بيفاندا', 'شريبر', 'أحلام', 'بونومي', 'كوينز', 'جوليتي', 'نوتيلا', 'ريفي', 'بدرية', 'طاطا', 'باكرمان', 'جوارد']);
   function brandOf(name, z) {
-    if (z) return String(z).split(/[|\-–(]/)[0].trim();
+    if (z) return String(z).split(/[|_\-–(]/)[0].trim();
     var n = String(name || '');
     for (var i = 0; i < BRANDS.length; i++) if (n.indexOf(BRANDS[i]) > -1) return BRANDS[i].replace(/وورلد/, 'ورلد').replace(/أورينت|اورينت/, 'اورينت').split(' ')[0];
     var m = /\sمن\s+([^\s–\-]+)/.exec(n);   // «دقوس أحمر من ورقاء»
@@ -210,9 +210,9 @@
       subs: [{ w: ['برجر'], prefer: ['برجر', 'شونكي', 'مايونيز', 'جبن', 'شيدر'] }, { w: [''], prefer: ['ثوم', 'رانش', 'ديناميت', 'عسل', 'باربكيو', 'دجاج', 'كيجن', 'بروستد'] }] },
     { k: 'meat', w: ['لحوم', 'ستيك', 'وليم'], with: ['spice', 'sauce', 'fries'], comp: ['spice', 'sauce'],
       subs: [
-        { w: ['برجر', 'سماش'], prefer: ['برجر', 'شونكي', 'جبن', 'شيدر', 'شرائح', 'مايونيز', 'خردل', 'كاتشب', 'مخلل'] },
-        { w: ['مفروم', 'كرات'], prefer: ['باستا', 'صلصة طماطم', 'بيتزا', 'بهارات', 'كمون', 'فلفل'] },
-        { w: [''], prefer: ['باربكيو', 'مشاوي', 'شواء', 'دقوس', 'شطة', 'معبوج', 'مطازيز', 'كشنة', 'ثوم', 'كبسة', 'بهارات', 'كيجن'] }
+        { w: ['برجر', 'سماش'], comp: ['sauce', 'cream'], prefer: { sauce: ['برجر', 'شونكي', 'شيدر', 'مايونيز', 'خردل', 'كاتشب', 'مخلل'], cream: ['شرائح جبن', 'شيدر', 'جبن'] } },
+        { w: ['مفروم', 'كرات'], comp: ['sauce', 'spice'], prefer: { sauce: ['باستا', 'صلصة طماطم', 'بيتزا', 'مارينارا'], spice: ['كمون', 'سبع بهارات', 'بهارات مشكل', 'فلفل اسود', 'فلفل أسود', 'بابريكا', 'باربكيو'] } },
+        { w: [''], prefer: { spice: ['باربكيو', 'مشاوي', 'شواء', 'كبسة', 'كيجن', 'بابريكا'], sauce: ['دقوس', 'شطة', 'معبوج', 'مطازيز', 'كشنة', 'ثوم', 'باربكيو', 'شواء'] } }
       ] },
     { k: 'fish', w: ['أسماك', 'سمك'], with: ['spice', 'sauce', 'fries'], comp: ['sauce', 'spice'],
       subs: [{ w: [''], prefer: ['ترتار', 'ليمون', 'سمك', 'ثوم', 'كيجن', 'بابريكا'] }] },
@@ -406,23 +406,27 @@
     return head.concat(arr.slice(ROT));
   }
   function subOf(g, bp) {
+    // المجموعة ليها subs: أول واحدة كلماتها في اسم المنتج (الكلمة '' = أي منتج)
     var n = (bp && bp.name) || '';
     return (g && g.subs || []).filter(function (s) { return s.w.some(function (w) { return n.indexOf(w) > -1; }); })[0] || null;
   }
   // الكلمة الأولى في prefer أهم من اللي بعدها (باربكيو قبل بهارات)
-  function prefScore(sub, p) {
-    if (!sub || !sub.prefer) return 0;
-    var L = sub.prefer.length;
-    for (var i = 0; i < L; i++) if (p.name.indexOf(sub.prefer[i]) > -1) return L - i;
+  // prefer ممكن تبقى قايمة واحدة، أو قايمة لكل نوع ({ spice: [...], sauce: [...] })
+  function prefScore(sub, p, key) {
+    var w = sub && sub.prefer;
+    if (w && !Array.isArray(w)) w = key ? w[key] : null;
+    if (!w || !p) return 0;
+    for (var i = 0; i < w.length; i++) if (p.name.indexOf(w[i]) > -1) return w.length - i;
     return 0;
   }
+  function hasPref(sub, key) { var w = sub && sub.prefer; return !!(w && (Array.isArray(w) ? w.length : w[key] && w[key].length)); }
   function groupCands(bp) {
     var g = groupOf(bp);
     if (g && g.similar) return similarCands(bp, g);
     var leaf = leafCat(bp, g);
     if (!leaf) return Promise.resolve({ g: g, ids: [] });
     var sub = subOf(g, bp);
-    var compKeys = (g && g.comp ? [].concat(g.comp) : []).filter(function (k) { return GK[k] && !(sub && sub.skip && sub.skip.indexOf(k) > -1); });
+    var compKeys = ((sub && sub.comp) || (g && g.comp ? [].concat(g.comp) : [])).filter(function (k) { return GK[k] && !(sub && sub.skip && sub.skip.indexOf(k) > -1); });
     return catList().then(function (list) {
       var groups = compKeys.map(function (k) { return catsFor(list, GK[k]).filter(function (c) { return c !== leaf.id; }); });
       return Promise.all([catProducts(leaf.id), Promise.all(groups.map(function (cids) {
@@ -439,36 +443,52 @@
       return Promise.all(all.map(function (x) { return product(x); })).then(function (ps) {
         var P = {}; ps.forEach(function (p) { if (p) P[p.id] = p; });
         var ok = function (id) { var p = P[id]; return p && p.live && p.stock > 0; };
-        var same = rotate(sameIds.filter(ok).map(function (id) { return P[id]; }), 's' + leaf.id);
+        // نفس القسم: نفس نوع المنتج الأول (برجر مع برجر، حاشي مع حاشي)
+        var bwords = sub ? sub.w.filter(Boolean) : [], bn = (bp && bp.name) || '';
+        var kw = ['حاشي', 'غنم', 'نعيمي', 'بقري', 'دجاج', 'برجر', 'سماش', 'كباب', 'ستيك', 'مفروم', 'كرات', 'شاورما', 'قوصرا'].filter(function (w) { return bn.indexOf(w) > -1; }).concat(bwords);
+        var sameAll = sameIds.filter(ok).map(function (id) { return P[id]; });
+        var simScore = function (p) { var n = 0; kw.forEach(function (w) { if (p.name.indexOf(w) > -1) n++; }); return n; };
+        var sameSorted = sameAll.map(function (p, i) { return { p: p, i: i, s: simScore(p) }; }).sort(function (a, b) { return (b.s - a.s) || (a.i - b.i); });
+        var topS = sameSorted.length ? sameSorted[0].s : 0;
+        var same = rotate(sameSorted.filter(function (x) { return x.s === topS; }).map(function (x) { return x.p; }), 's' + leaf.id)
+          .concat(sameSorted.filter(function (x) { return x.s !== topS; }).map(function (x) { return x.p; }));
         var comps = compLists.map(function (l, gi) {
           var arr = l.filter(ok).map(function (id, i) { return { p: P[id], i: i }; });
           // القهوة واللاتيه: السيروب اللي بيكمّلهم لازم يكون نكهة قهوة
           if (compKeys[gi] === 'syrup') arr = arr.filter(function (x) { return familyOf(x.p.name) === 'coffee'; });
-          arr.sort(function (a, b) { return (prefScore(sub, b.p) - prefScore(sub, a.p)) || (a.i - b.i); });
+          var key = compKeys[gi];
+          arr.forEach(function (x) { x.s = prefScore(sub, x.p, key); });
+          arr.sort(function (a, b) { return (b.s - a.s) || (a.i - b.i); });
           // التقليب بين المنتجات اللي ليها نفس الأولوية بس (باربكيو مع باربكيو، مش باربكيو مع بهارات بطاطس)
-          var best = arr.length ? prefScore(sub, arr[0].p) : 0;
-          var top = arr.filter(function (x) { return prefScore(sub, x.p) === best; }), rest = arr.filter(function (x) { return prefScore(sub, x.p) !== best; });
+          var best = arr.length ? arr[0].s : 0;
+          var top = arr.filter(function (x) { return x.s === best; }), rest = arr.filter(function (x) { return x.s !== best; });
           return rotate(top.map(function (x) { return x.p; }), 'c' + gi).concat(rest.map(function (x) { return x.p; }));
         });
         var picked = [], brands = {};
         function brandOk(p) { return !p.brand || !brands[p.brand]; }
         function take(p) { if (!p || picked.indexOf(p) > -1) return false; picked.push(p); if (p.brand) brands[p.brand] = 1; return true; }
         function firstOk(arr, cond) { for (var i = 0; i < arr.length; i++) if (picked.indexOf(arr[i]) < 0 && brandOk(arr[i]) && (!cond || cond(arr[i]))) return arr[i]; return null; }
+        // منتج «مناسب» = فيه كلمة من prefer لنوعه، أو النوع ده مالوش prefer
+        var good = function (gi) { return function (p) { return !hasPref(sub, compKeys[gi]) || prefScore(sub, p, compKeys[gi]) > 0; }; };
         var bpBrand = bp && bp.brand;
-        var c1 = comps[0] && firstOk(comps[0], function (p) { return prefScore(sub, p) || !sub; }) || comps[0] && firstOk(comps[0]);
-        // لو النوع الأول ما فيهوش حاجة مناسبة، ناخد من التاني
-        if (!c1 && comps[1]) c1 = firstOk(comps[1]);
+        var c1 = null, gi;
+        for (gi = 0; gi < comps.length && !c1; gi++) c1 = firstOk(comps[gi], good(gi));
         take(c1);
         take(firstOk(same));
         var c2 = null;
-        for (var gi = 1; gi < comps.length && !c2; gi++) c2 = firstOk(comps[gi], function (p) { return prefScore(sub, p) || !sub; });
-        if (!c2 && comps[0]) c2 = firstOk(comps[0], function (p) { return prefScore(sub, p) || !sub; });
-        if (!c2) for (gi = 0; gi < comps.length && !c2; gi++) c2 = firstOk(comps[gi]);
+        for (gi = 0; gi < comps.length && !c2; gi++) if (!c1 || comps[gi].indexOf(c1) < 0) c2 = firstOk(comps[gi], good(gi));   // نوع تاني غير الأول
+        for (gi = 0; gi < comps.length && !c2; gi++) c2 = firstOk(comps[gi], good(gi));
         take(c2 || firstOk(same));
-        // مكان ثابت للجديد
-        if (!picked.some(isNew)) {
-          var pool = [].concat.apply([], comps).filter(function (p) { return prefScore(sub, p) || !sub; }).concat(same);
-          var nw = null; for (var k = 0; k < pool.length && !nw; k++) if (isNew(pool[k]) && picked.indexOf(pool[k]) < 0 && (!pool[k].brand || !brands[pool[k].brand] || pool[k].brand === (picked[2] || {}).brand)) nw = pool[k];
+        // مكان ثابت للجديد: منتج جديد مناسب (من ماركة غير ماركة المنتج نفسه) لو مفيش واحد في الاقتراحات
+        var newOk = function (p) { return isNew(p) && (!bpBrand || p.brand !== bpBrand); };
+        if (!picked.some(newOk)) {
+          var pool = [];
+          comps.forEach(function (l, gi2) { l.filter(good(gi2)).forEach(function (p) { pool.push(p); }); });
+          var last = picked[picked.length - 1], nw = null;
+          for (var k = 0; k < pool.length && !nw; k++) {
+            var q = pool[k];
+            if (newOk(q) && picked.indexOf(q) < 0 && (!q.brand || !brands[q.brand] || (last && q.brand === last.brand))) nw = q;
+          }
           if (nw) { if (picked.length >= SHOW) picked.splice(picked.length - 1, 1); picked.push(nw); }
         }
         // الباقي (لو حاجة خلصت أو اتقال عليها «لا، شكرًا»)، بماركات مختلفة الأول
@@ -476,7 +496,7 @@
         var diff = restAll.filter(function (p) { return !p.brand || !brands[p.brand]; }), dup = restAll.filter(function (p) { return p.brand && brands[p.brand]; });
         var out = picked.concat(diff, dup).map(function (p) { return p.id; });
         var compIds = [].concat.apply([], comps).map(function (p) { return p.id; });
-        log('اقتراحات', bp && bp.name, sub ? sub.prefer.slice(0, 3) : '-', picked.map(function (p) { return p.name + (isNew(p) ? ' (جديد)' : ''); }));
+        log('اقتراحات', bp && bp.name, compKeys, picked.map(function (p) { return p.name + (isNew(p) ? ' (جديد)' : ''); }));
         return { g: g, ids: out, comp: picked.filter(function (p) { return compIds.indexOf(p.id) > -1; })[0] ? picked.filter(function (p) { return compIds.indexOf(p.id) > -1; })[0].id : null, same: true };
       });
     }).catch(function (e) { log('groupCands', e); return { g: g, ids: [] }; });
