@@ -1,4 +1,4 @@
-/*! عز البيّاع — إضافة النصايح لعز · v0.12
+/*! عز البيّاع — إضافة النصايح لعز · v0.12.1
     ملف منفصل: ما بيغيّرش ezz.js ولا إعداداته. بيقرا window.EZZ_CONFIG وwindow.EZZ_SALES.
     بيشتغل بس لو:
       - EZZ_SALES.enabled = true
@@ -58,7 +58,17 @@
     var h = ls('seen', []).filter(function (x) { return x && x.id !== id; });
     h.unshift({ id: id, t: Date.now() }); lset('seen', h.slice(0, 10));
   }
+  // v0.12.1: لو عز اعتبر التاب ده كمّلة لنفس الزيارة (تاب جديد خلال ٣٠ دقيقة)، الإضافة كمان تكمّل:
+  // «لا، شكرًا» اللي اتقالت قبل كده تفضل، و«كمّل من حيث وقفت» ما تظهرش تاني
+  try {
+    if (sessionStorage.getItem('ezz_cont') === 'true' && !ss('start', 0)) {
+      var mm = ls('mvisit', null);
+      if (mm && Date.now() - mm.t < 30 * 60000) { sset('start', mm.start); sset('resumed', 1); if (mm.no) sset('no', mm.no); }
+    }
+  } catch (e) { }
   var SESSION_START = ss('start', 0) || (sset('start', Date.now()), Date.now());
+  function mirrorVisit() { lset('mvisit', { t: Date.now(), start: SESSION_START, no: ss('no', null) }); }
+  mirrorVisit(); setInterval(function () { if (document.visibilityState !== 'hidden') mirrorVisit(); }, 60000);
 
   var GOAL = C.freeShippingAt || 250, MAXG = (S.maxWeightKg || 10) * 1000, SHOW = S.showCount || 3;
   var MAXITEM = S.maxItemKg ? S.maxItemKg * 1000 : Infinity;   // اختياري: منتجات أثقل من كده ما تتقترحش (0 = من غير حد)
@@ -494,10 +504,14 @@
     '.ezzs .ezzs-ch.wide{grid-column:1/-1;background:#fff4ee;border-color:#f0b9a5;text-align:center}' +
     // v0.12: زرار «ضيف للسلة» ثابت تحت الكارت وهو بيتعمله سكرول، وعلى الموبايل رسالة «خلّني أجهّز لك طلبك» بتستخبى لما السلة تظهر
     '.ezzs .ezzs-all{position:sticky;bottom:0;z-index:2;box-shadow:0 -10px 12px 2px #fff!important}' +
-    '@media(max-width:767px){.ezz-card:has(.ezzs-sel) .ezz-text{display:none}.ezz-card:has(.ezzs-sel) .ezzs-quiz{margin-top:0;padding-top:0;border-top:0}}' +
+    // v0.12.1: على كل الشاشات رسالة «خلّني أجهّز لك طلبك» بتستخبى لما السلة تظهر، وسطور السلة صغيرة، ومن غير شريط سكرول ظاهر
+    '.ezz-card:has(.ezzs-sel) .ezz-text{display:none}.ezz-card:has(.ezzs-sel) .ezzs-quiz{margin-top:0;padding-top:0;border-top:0}' +
+    '.ezzs .ezzs-sel{padding:3px 0;gap:7px}.ezzs .ezzs-sel img{width:30px;height:30px;border-radius:7px}.ezzs-sel .ezzs-rt b{-webkit-line-clamp:1;font-size:11.5px}' +
+    '.ezz-card:has(.ezzs-quiz){scrollbar-width:none}.ezz-card:has(.ezzs-quiz)::-webkit-scrollbar{display:none}' +
     '.ezzs-sumnote{font-style:normal;font-size:10.5px;font-weight:700;color:#5b8db8;margin-right:4px}' +
     '.ezzs-sel .ezzs-rt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}' +
     '.ezzs-sel .ezzs-rt b{flex:none}.ezzs-sel .ezzs-rt span{font-size:11.5px}' +
+    '.ezzs .ezzs-sel a.ezzs-rt,.ezzs .ezzs-sel a.ezzs-rimg{color:inherit!important;text-decoration:none!important;padding:0;margin:0;background:none;cursor:pointer}.ezzs-sel a.ezzs-rimg{flex:none;display:block;line-height:0}.ezzs .ezzs-sel a.ezzs-rt:hover b{text-decoration:underline}' +
     '.ezzs .ezzs-tick{flex:none;width:22px;height:22px;border-radius:7px;border:1.5px solid var(--ezz-line,#E8D3B0);background:#fff!important;color:transparent!important;font-size:13px;font-weight:900;line-height:1;padding:0;margin:0;cursor:pointer;box-shadow:none;display:grid;place-items:center}' +
     '.ezzs-sel.on .ezzs-tick{background:var(--ezz-ok,#4FA36B)!important;border-color:var(--ezz-ok,#4FA36B);color:#fff!important}' +
     '.ezzs-sel:not(.on) img,.ezzs-sel:not(.on) .ezzs-rt{opacity:.4}.ezzs-sel:not(.on) .ezzs-rt b{text-decoration:line-through}' +
@@ -619,8 +633,9 @@
         list.map(function (l, k) {
           return '<div class="ezzs-r ezzs-sel on" data-ezzs-row="' + k + '">' +
             '<button type="button" class="ezzs-tick" data-ezzs-tick="' + k + '" aria-pressed="true" aria-label="اختيار">✓</button>' +
-            (l.p.img ? '<img alt="" src="' + esc(l.p.img) + '">' : '') +
-            '<div class="ezzs-rt"><b>' + esc(l.p.name) + '</b><span>' + money(l.p.price) + ' ر.س</span></div>' +
+            // v0.12.1: الصورة والاسم بيفتحوا صفحة المنتج في تاب جديد، عشان السلة الجاهزة تفضل زي ما هي
+            (l.p.img ? '<a class="ezzs-rimg" href="' + esc(l.p.url) + '" target="_blank" rel="noopener" data-ezzs-go="' + esc(l.p.id) + '"><img alt="" src="' + esc(l.p.img) + '"></a>' : '') +
+            '<a class="ezzs-rt" href="' + esc(l.p.url) + '" target="_blank" rel="noopener" data-ezzs-go="' + esc(l.p.id) + '"><b>' + esc(l.p.name) + '</b><span>' + money(l.p.price) + ' ر.س</span></a>' +
             '<div class="ezzs-qty"><button type="button" data-ezzs-qd="' + k + '" aria-label="أقل">−</button><i>' + l.qty + '</i><button type="button" data-ezzs-qi="' + k + '" aria-label="أكثر">+</button></div></div>';
         }).join('') +
         '<div class="ezzs-sum"><span>' + esc(TX.quizTotal) + (kit.note ? ' <em class="ezzs-sumnote">' + esc(kit.note) + '</em>' : '') + '</span><span data-ezzs-total></span></div><div data-ezzs-ship></div>' +
@@ -904,7 +919,7 @@
   function refuse(ids, btn) {
     var r = refused();
     ids.split(',').forEach(function (x) { if (x && r.ids.indexOf(x) < 0) r.ids.push(x); });
-    r.n++; sset('no', r); stripLast = null;
+    r.n++; sset('no', r); mirrorVisit(); stripLast = null;
     track('rec_dismiss', ids);
     var box = btn.closest('.ezzs'); if (!box) return;
     box.classList.add('bye');

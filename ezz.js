@@ -1,4 +1,4 @@
-/*! عز — شخصية جوارد التفاعلية · v1.8
+/*! عز — شخصية جوارد التفاعلية · v1.8.1
     محرك عز: مش محتاج تعديل. كل النصوص والعروض في EZZ_CONFIG.
     يعتمد على window.EZZ_CONFIG، وعلى window.EZZ_ASSETS (اختياري) أو EZZ_CONFIG.assets كرابط للصور. */
 (function () {
@@ -58,6 +58,17 @@
   function get(s, k, d) { try { var v = s.getItem('ezz_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
   function set(s, k, v) { try { s.setItem('ezz_' + k, JSON.stringify(v)); } catch (e) { } }
   var LS = window.localStorage, SS = window.sessionStorage;
+  // v1.8.1: تاب جديد خلال ٣٠ دقيقة من آخر نشاط (مثلًا العميل فتح منتج في تاب جديد) = نفس الزيارة:
+  // من غير ترحيب كبير ولا «أهلًا» تاني، والرسايل اللي ظهرت ما تتكررش، وعداد الزيارات ما يزيدش
+  var VISIT_GAP = 30 * 60000;
+  try {
+    if (!get(SS, 'counted', false) && Date.now() - get(LS, 'active', 0) < VISIT_GAP) {
+      set(SS, 'counted', true); set(SS, 'greeted', true); set(SS, 'dotted', true); set(SS, 'cont', true);
+      set(SS, 'auto', get(LS, 'mauto', 0)); set(SS, 'seen', get(LS, 'mseen', []));
+    }
+  } catch (e) { }
+  function stillHere() { if (document.visibilityState !== 'hidden') set(LS, 'active', Date.now()); }
+  stillHere(); setInterval(stillHere, 60000); document.addEventListener('visibilitychange', function () { set(LS, 'active', Date.now()); });
 
   /* ---------- context ---------- */
   var path = decodeURIComponent(location.pathname);
@@ -352,8 +363,8 @@
         if (!m.__retry) { var mm = Object.assign({}, m, { __retry: true }); setTimeout(function () { say(mm, true, extra); }, GAP - (Date.now() - last) + 400); }
         return false;
       }
-      set(SS, 'auto', sessAuto + 1); pageAuto++;
-      if (m.id) { seen.push(m.id); set(SS, 'seen', seen); }
+      set(SS, 'auto', sessAuto + 1); set(LS, 'mauto', sessAuto + 1); pageAuto++;
+      if (m.id) { seen.push(m.id); set(SS, 'seen', seen); set(LS, 'mseen', seen.slice(-30)); }
     }
     set(SS, 'last', { t: Date.now(), p: path });
     if (PEEK && (auto || m.peek) && !m.full) return showPeek(m, extra, auto);
@@ -901,5 +912,5 @@
   }
   function start() { if (MODE === 'plain') plainMode(); build(); blinkLoop(); startHook(); setTimeout(mountRoot, 1500); setTimeout(mountRoot, 5000); place(); setTimeout(place, 1500); var rz; if (LITE) addEventListener('orientationchange', function () { setTimeout(place, 400); }); else addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(place, 250); }); watchOverlays(); runPage(); hooks(); if (MODE === 'debug') debugPanel(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
-  window.Ezz = { say: say, track: track, reset: function () { ['visits', 'snooze'].forEach(function (k) { LS.removeItem('ezz_' + k); }); ['auto', 'last', 'seen', 'greeted', 'counted'].forEach(function (k) { SS.removeItem('ezz_' + k); }); } };
+  window.Ezz = { say: say, track: track, reset: function () { ['visits', 'snooze', 'active', 'mauto', 'mseen'].forEach(function (k) { LS.removeItem('ezz_' + k); }); ['auto', 'last', 'seen', 'greeted', 'counted'].forEach(function (k) { SS.removeItem('ezz_' + k); }); } };
 })();
