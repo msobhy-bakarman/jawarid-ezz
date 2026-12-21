@@ -1,4 +1,4 @@
-/*! عز البيّاع — إضافة النصايح لعز · v0.12.1
+/*! عز البيّاع — إضافة النصايح لعز · v0.13
     ملف منفصل: ما بيغيّرش ezz.js ولا إعداداته. بيقرا window.EZZ_CONFIG وwindow.EZZ_SALES.
     بيشتغل بس لو:
       - EZZ_SALES.enabled = true
@@ -135,6 +135,18 @@
   }
   var cache = {};
   function nameOf(x) { return typeof x === 'string' ? x : (x && (x.ar || x.en)) || ''; }
+  // v0.13 · الماركة: من زد لو متسجّلة، وإلا من اسم المنتج (القايمة دي، وتتزوّد من الإعدادات بـ brands)
+  var BRANDS = (S.brands || []).concat(['ديروني', 'ماما صوص', 'وليم', 'ورقاء', 'باديا', 'كورن ورلد', 'كورن وورلد', 'مونين', 'جفان', 'جيفارد', 'روتين', 'تيساري', 'دافنشي',
+    'اورينت جاردينز', 'أورينت جاردنز', 'اورينت جاردنز', 'بيدر', 'تشولولا', 'هيلثى اند تيستى', 'هوي فونغ', 'شيفز لاين', 'كيوبي', 'موي فريسكو', 'هولاندر',
+    'كاليبوت', 'هيركو', 'دينوفا', 'كليتا', 'ليتوال', 'داون', 'بيلكولاد', 'تشوك كونسبت', 'ايغوبيل', 'ستار', 'بيلافروتا', 'جرانارلو', 'الري', 'فيم', 'تابل',
+    'دي ال سي', 'وينرز', 'موكافي', 'فليفرز', 'لافازا', 'البرو', 'بيفاندا', 'شريبر', 'أحلام', 'بونومي', 'كوينز', 'جوليتي', 'نوتيلا', 'ريفي', 'بدرية', 'طاطا', 'باكرمان', 'جوارد']);
+  function brandOf(name, z) {
+    if (z) return String(z).split(/[|\-–(]/)[0].trim();
+    var n = String(name || '');
+    for (var i = 0; i < BRANDS.length; i++) if (n.indexOf(BRANDS[i]) > -1) return BRANDS[i].replace(/وورلد/, 'ورلد').replace(/أورينت|اورينت/, 'اورينت').split(' ')[0];
+    var m = /\sمن\s+([^\s–\-]+)/.exec(n);   // «دقوس أحمر من ورقاء»
+    return m ? m[1] : '';
+  }
   // بيانات المنتج من زد (من get أو من list، الاتنين بيرجعوا نفس الشكل)
   function parseProduct(d) {
     var id = norm(d.id);
@@ -153,6 +165,9 @@
       // v0.9: أرقام التصنيفات وعمقها (عشان نعرف القسم الأدق للمنتج)، وعدد المبيعات من زد (لترتيب الاقتراحات)
       cids: (d.categories || []).map(function (c) { return { id: c.id, n: nameOf(c.name), d: (c.meta && c.meta.parents || []).length || (c.parent_id ? 1 : 0) }; }),
       sold: +(d.sold_products_count || 0),
+      // v0.13: تاريخ الإضافة (عشان المنتج الجديد ياخد فرصة) والماركة (عشان ما تتكررش في الاقتراحات)
+      created: Date.parse(d.created_at || '') || 0,
+      brand: brandOf(nameOf(d.name), d.brand_name || (d.brand && nameOf(d.brand.name || d.brand))),
       rel: (d.related_products || []).filter(function (r) { return r && (r.is_infinite || +r.quantity > 0); }).map(function (r) { return norm(r.id); }).slice(0, 8)
     };
   }
@@ -188,10 +203,19 @@
     { k: 'coffee', w: ['قهوة', 'القهوة', 'اسبريسو', 'محمصة', 'كبسولات'], with: ['milk', 'syrup', 'maamoul'], comp: 'syrup' },
     { k: 'topping', w: ['التوبينج', 'توبينج', 'تزيين'], with: ['icecream', 'cream', 'cake'] },
     { k: 'icecream', w: ['مزيج الآيسكريم', 'خليط الآيسكريم', 'الأيسكريم', 'آيسكريم', 'ايسكريم'], with: ['topping', 'syrup'], comp: 'topping' },
-    { k: 'fries', w: ['بطاطس'], with: ['sauce', 'chicken', 'spice'], comp: 'sauce' },
-    { k: 'chicken', w: ['الدجاج', 'دجاج', 'دواجن'], with: ['sauce', 'fries', 'spice'], comp: 'sauce' },
-    { k: 'meat', w: ['لحوم', 'ستيك', 'وليم'], with: ['spice', 'sauce', 'fries'], comp: 'sauce' },
-    { k: 'fish', w: ['أسماك', 'سمك'], with: ['spice', 'sauce', 'fries'], comp: 'sauce' },
+    // v0.13: comp ممكن يبقى أكتر من نوع (اللحوم ← بهارات وصوصات)، و subs = نوع المنتج من اسمه، و prefer = كلمات في اسم المنتج اللي بيكمّله تخليه يطلع الأول
+    { k: 'fries', w: ['بطاطس'], with: ['sauce', 'chicken', 'spice'], comp: ['sauce', 'spice'],
+      subs: [{ w: ['مبهر', 'حار', 'متبل'], prefer: ['ثوم', 'جبن', 'شيدر', 'رانش', 'كاتشب', 'مايونيز'], skip: ['spice'] }, { w: [''], prefer: ['بطاطس', 'جبن', 'شيدر', 'ثوم', 'كاتشب'] }] },
+    { k: 'chicken', w: ['الدجاج', 'دجاج', 'دواجن'], with: ['sauce', 'fries', 'spice'], comp: ['sauce', 'spice'],
+      subs: [{ w: ['برجر'], prefer: ['برجر', 'شونكي', 'مايونيز', 'جبن', 'شيدر'] }, { w: [''], prefer: ['ثوم', 'رانش', 'ديناميت', 'عسل', 'باربكيو', 'دجاج', 'كيجن', 'بروستد'] }] },
+    { k: 'meat', w: ['لحوم', 'ستيك', 'وليم'], with: ['spice', 'sauce', 'fries'], comp: ['spice', 'sauce'],
+      subs: [
+        { w: ['برجر', 'سماش'], prefer: ['برجر', 'شونكي', 'جبن', 'شيدر', 'شرائح', 'مايونيز', 'خردل', 'كاتشب', 'مخلل'] },
+        { w: ['مفروم', 'كرات'], prefer: ['باستا', 'صلصة طماطم', 'بيتزا', 'بهارات', 'كمون', 'فلفل'] },
+        { w: [''], prefer: ['باربكيو', 'مشاوي', 'شواء', 'دقوس', 'شطة', 'معبوج', 'مطازيز', 'كشنة', 'ثوم', 'كبسة', 'بهارات', 'كيجن'] }
+      ] },
+    { k: 'fish', w: ['أسماك', 'سمك'], with: ['spice', 'sauce', 'fries'], comp: ['sauce', 'spice'],
+      subs: [{ w: [''], prefer: ['ترتار', 'ليمون', 'سمك', 'ثوم', 'كيجن', 'بابريكا'] }] },
     { k: 'frozenfruit', w: ['فواكه وخضروات', 'فواكه مجمدة'], with: ['syrup', 'icecream'] },
     { k: 'frozen', w: ['مفرزنات', 'مجمد', 'المجمدات'], with: ['sauce', 'fries'] },
     { k: 'sauce', w: ['الصوصات', 'صوص', 'صلصات', 'مخللات'], with: ['fries', 'chicken', 'nachos'] },
@@ -255,24 +279,40 @@
     }
     return null;
   }
+  // v0.13 · كل تصنيفات المجموعة (مثلًا الصوصات = «الصوصات» + «صلصات ومخللات»)، مش أول واحد بس
+  function catsFor(list, g) {
+    var out = [];
+    list.forEach(function (c) { if (!isMeta(c.n) && groupOf({ cats: [c.n] }) === g && out.indexOf(c.id) < 0) out.push(c.id); });
+    // التصنيف الأب بيكرر منتجات أولاده، فبناخد الأولاد بس لو موجودين (القايمة مرتبة أب ← أولاد)
+    return out.slice(0, S.maxCompCats || 4);
+  }
   // منتجات تصنيف (المتوفرة بس)، محفوظة ربع ساعة. زد بيرجعها بنفس ترتيب المتجر.
   var listP = {};
   function catProducts(cid, size) {
     if (listP[cid]) return listP[cid];
-    var saved = ss('l_' + cid, null);
+    var saved = ss('l3_' + cid, null);
     if (saved && Date.now() - saved.at < 900000) return (listP[cid] = Promise.resolve(saved.ids));
-    listP[cid] = Promise.resolve().then(function () { return zid.products.list({ categories: cid, per_page: size || S.perCategory || 16 }); }).then(function (r) {
-      var d = r && (r.data || r), arr = (d && (d.results || d.products || d.data)) || [], ids = [];
+    // v0.13: زد بيرجّع ٢٤ منتج في الصفحة بالكتير، والمنتج الجديد بيتحط في آخر القسم. فبنجيب صفحات القسم كلها (لحد maxPages)
+    // عشان المنتجات الجديدة تدخل الاقتراحات زي القديمة
+    var PER = 24, MAXP = S.maxPages || 4;
+    function page(n) { return Promise.resolve().then(function () { return zid.products.list({ categories: cid, per_page: PER, page: n }); }).then(function (r) { return (r && (r.data || r)) || {}; }).catch(function () { return {}; }); }
+    listP[cid] = page(1).then(function (d1) {
+      var pages = Math.min(MAXP, Math.ceil((+d1.count || 0) / PER) || 1), more = [];
+      for (var n = 2; n <= pages; n++) more.push(page(n));
+      return Promise.all(more).then(function (rest) { return [d1].concat(rest); });
+    }).then(function (ds) {
+      var arr = [], ids = [];
+      ds.forEach(function (d) { arr = arr.concat((d && (d.results || d.products || d.data)) || []); });
       arr.forEach(function (x) {
         if (!x || !x.id) return;
         var p = parseProduct(x);
-        if (p.live && p.stock > 0 && p.price > 0 && p.price <= (S.maxRecPrice || 200)) { keep(p); ids.push(p.id); }
+        if (p.live && p.stock > 0 && p.price > 0 && p.price <= (S.maxRecPrice || 200) && ids.indexOf(p.id) < 0) { keep(p); ids.push(p.id); }
       });
-      // v0.9: الأكثر مبيعًا الأول (عدد المبيعات من زد)، وبعدين بترتيب المتجر
+      // الأكثر مبيعًا الأول (عدد المبيعات من زد)، وبعدين بترتيب المتجر
       var rank = {}; ids.forEach(function (x, i) { rank[x] = i; });
-      arr.forEach(function (x) { if (x && x.id) rank[norm(x.id)] = [-(+(x.sold_products_count || 0)), rank[norm(x.id)]]; });
+      arr.forEach(function (x) { if (x && x.id && typeof rank[norm(x.id)] === 'number') rank[norm(x.id)] = [-(+(x.sold_products_count || 0)), rank[norm(x.id)]]; });
       ids.sort(function (a, b) { return (rank[a][0] - rank[b][0]) || (rank[a][1] - rank[b][1]); });
-      sset('l_' + cid, { at: Date.now(), ids: ids });
+      if (ids.length) sset('l3_' + cid, { at: Date.now(), ids: ids });
       return ids;
     }).catch(function (e) { log('منتجات التصنيف', cid, e); delete listP[cid]; return []; });
     return listP[cid];
@@ -349,30 +389,97 @@
     pool.sort(function (a, b) { return b.d - a.d; });
     return pool[0] || null;
   }
-  // v0.9 · الاقتراحات: منتجات من نفس القسم الأدق (الأكثر مبيعًا)، ومعاها منتج واحد بيكمّلها لو المجموعة ليها comp
-  // (بطاطس/دجاج/لحوم ← صوص، لاتيه ← حليب، قهوة ← سيروب، آيسكريم ← توبينج، حليب ← قهوة)
+  // v0.13 · نظام الاقتراحات (بيشتغل لوحده مع أي منتج جديد):
+  //  - منتج بيكمّل المنتج الأول (cross-sell)، من كل الأقسام اللي بتكمّله، والأنسب لنوعه الأول (subs/prefer)
+  //  - منتج من نفس القسم (بديل أو حجم/نوع تاني)
+  //  - منتج تاني بيكمّله من نوع أو ماركة مختلفة
+  //  - مكان ثابت للجديد: لو مفيش منتج جديد في الاقتراحات (آخر newDays يوم) وفيه واحد مناسب، بياخد المكان التالت
+  //  - ماركة واحدة مرة واحدة بس، والاختيارات بتتقلّب بين أحسن المنتجات من زيارة للتانية (ثابتة جوه الزيارة)
+  var NEW_MS = (S.newDays || 45) * 86400000, ROT = S.rotateTop == null ? 4 : S.rotateTop;
+  function isNew(p) { return p && p.created && Date.now() - p.created < NEW_MS; }
+  function hash(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  // بيقلّب أول ROT عناصر بترتيب ثابت للزيارة دي (مش عشوائي كل مرة، عشان الاقتراحات ما تتغيّرش قدام العميل)
+  function rotate(arr, salt) {
+    if (!ROT || arr.length < 2) return arr;
+    var head = arr.slice(0, ROT), seed = String(SESSION_START) + salt;
+    head.sort(function (x, y) { return hash(seed + x.id) - hash(seed + y.id); });
+    return head.concat(arr.slice(ROT));
+  }
+  function subOf(g, bp) {
+    var n = (bp && bp.name) || '';
+    return (g && g.subs || []).filter(function (s) { return s.w.some(function (w) { return n.indexOf(w) > -1; }); })[0] || null;
+  }
+  // الكلمة الأولى في prefer أهم من اللي بعدها (باربكيو قبل بهارات)
+  function prefScore(sub, p) {
+    if (!sub || !sub.prefer) return 0;
+    var L = sub.prefer.length;
+    for (var i = 0; i < L; i++) if (p.name.indexOf(sub.prefer[i]) > -1) return L - i;
+    return 0;
+  }
   function groupCands(bp) {
     var g = groupOf(bp);
     if (g && g.similar) return similarCands(bp, g);
     var leaf = leafCat(bp, g);
     if (!leaf) return Promise.resolve({ g: g, ids: [] });
+    var sub = subOf(g, bp);
+    var compKeys = (g && g.comp ? [].concat(g.comp) : []).filter(function (k) { return GK[k] && !(sub && sub.skip && sub.skip.indexOf(k) > -1); });
     return catList().then(function (list) {
-      var compCid = g && g.comp && GK[g.comp] ? catFor(list, GK[g.comp]) : null;
-      return Promise.all([catProducts(leaf.id), compCid && compCid !== leaf.id ? catProducts(compCid) : []]);
+      var groups = compKeys.map(function (k) { return catsFor(list, GK[k]).filter(function (c) { return c !== leaf.id; }); });
+      return Promise.all([catProducts(leaf.id), Promise.all(groups.map(function (cids) {
+        return Promise.all(cids.map(function (c) { return catProducts(c); })).then(function (ls) {
+          // أقسام نفس النوع بالتبادل (الأول من كل قسم، وبعدين التاني…)، عشان قسم واحد ما يغطّيش على الباقي
+          var out = [], mx = Math.max.apply(null, [0].concat(ls.map(function (l) { return l.length; })));
+          for (var i = 0; i < mx; i++) ls.forEach(function (l) { if (l[i] && out.indexOf(l[i]) < 0) out.push(l[i]); });
+          return out.slice(0, 40);
+        });
+      }))]);
     }).then(function (res) {
-      var ids = res[0].filter(function (x) { return x !== (bp && bp.id); }), comp = res[1] || [];
-      // السيروب اللي بيكمّل قهوة/لاتيه لازم يكون نكهة قهوة (فانيليا، كراميل…) مش فراولة
-      if (g && g.comp === 'syrup') return Promise.all(comp.slice(0, 16).map(function (x) { return product(x); })).then(function (ps) {
-        var c1 = ps.filter(function (p) { return p && familyOf(p.name) === 'coffee'; })[0];
-        return done(c1 ? c1.id : null);
+      var sameIds = res[0].filter(function (x) { return x !== (bp && bp.id); }).slice(0, 30), compLists = res[1];
+      var all = sameIds.concat.apply(sameIds, compLists);
+      return Promise.all(all.map(function (x) { return product(x); })).then(function (ps) {
+        var P = {}; ps.forEach(function (p) { if (p) P[p.id] = p; });
+        var ok = function (id) { var p = P[id]; return p && p.live && p.stock > 0; };
+        var same = rotate(sameIds.filter(ok).map(function (id) { return P[id]; }), 's' + leaf.id);
+        var comps = compLists.map(function (l, gi) {
+          var arr = l.filter(ok).map(function (id, i) { return { p: P[id], i: i }; });
+          // القهوة واللاتيه: السيروب اللي بيكمّلهم لازم يكون نكهة قهوة
+          if (compKeys[gi] === 'syrup') arr = arr.filter(function (x) { return familyOf(x.p.name) === 'coffee'; });
+          arr.sort(function (a, b) { return (prefScore(sub, b.p) - prefScore(sub, a.p)) || (a.i - b.i); });
+          // التقليب بين المنتجات اللي ليها نفس الأولوية بس (باربكيو مع باربكيو، مش باربكيو مع بهارات بطاطس)
+          var best = arr.length ? prefScore(sub, arr[0].p) : 0;
+          var top = arr.filter(function (x) { return prefScore(sub, x.p) === best; }), rest = arr.filter(function (x) { return prefScore(sub, x.p) !== best; });
+          return rotate(top.map(function (x) { return x.p; }), 'c' + gi).concat(rest.map(function (x) { return x.p; }));
+        });
+        var picked = [], brands = {};
+        function brandOk(p) { return !p.brand || !brands[p.brand]; }
+        function take(p) { if (!p || picked.indexOf(p) > -1) return false; picked.push(p); if (p.brand) brands[p.brand] = 1; return true; }
+        function firstOk(arr, cond) { for (var i = 0; i < arr.length; i++) if (picked.indexOf(arr[i]) < 0 && brandOk(arr[i]) && (!cond || cond(arr[i]))) return arr[i]; return null; }
+        var bpBrand = bp && bp.brand;
+        var c1 = comps[0] && firstOk(comps[0], function (p) { return prefScore(sub, p) || !sub; }) || comps[0] && firstOk(comps[0]);
+        // لو النوع الأول ما فيهوش حاجة مناسبة، ناخد من التاني
+        if (!c1 && comps[1]) c1 = firstOk(comps[1]);
+        take(c1);
+        take(firstOk(same));
+        var c2 = null;
+        for (var gi = 1; gi < comps.length && !c2; gi++) c2 = firstOk(comps[gi], function (p) { return prefScore(sub, p) || !sub; });
+        if (!c2 && comps[0]) c2 = firstOk(comps[0], function (p) { return prefScore(sub, p) || !sub; });
+        if (!c2) for (gi = 0; gi < comps.length && !c2; gi++) c2 = firstOk(comps[gi]);
+        take(c2 || firstOk(same));
+        // مكان ثابت للجديد
+        if (!picked.some(isNew)) {
+          var pool = [].concat.apply([], comps).filter(function (p) { return prefScore(sub, p) || !sub; }).concat(same);
+          var nw = null; for (var k = 0; k < pool.length && !nw; k++) if (isNew(pool[k]) && picked.indexOf(pool[k]) < 0 && (!pool[k].brand || !brands[pool[k].brand] || pool[k].brand === (picked[2] || {}).brand)) nw = pool[k];
+          if (nw) { if (picked.length >= SHOW) picked.splice(picked.length - 1, 1); picked.push(nw); }
+        }
+        // الباقي (لو حاجة خلصت أو اتقال عليها «لا، شكرًا»)، بماركات مختلفة الأول
+        var restAll = [].concat.apply([], comps).concat(same).filter(function (p) { return picked.indexOf(p) < 0; });
+        var diff = restAll.filter(function (p) { return !p.brand || !brands[p.brand]; }), dup = restAll.filter(function (p) { return p.brand && brands[p.brand]; });
+        var out = picked.concat(diff, dup).map(function (p) { return p.id; });
+        var compIds = [].concat.apply([], comps).map(function (p) { return p.id; });
+        log('اقتراحات', bp && bp.name, sub ? sub.prefer.slice(0, 3) : '-', picked.map(function (p) { return p.name + (isNew(p) ? ' (جديد)' : ''); }));
+        return { g: g, ids: out, comp: picked.filter(function (p) { return compIds.indexOf(p.id) > -1; })[0] ? picked.filter(function (p) { return compIds.indexOf(p.id) > -1; })[0].id : null, same: true };
       });
-      return done(comp[0] || null);
-      function done(cid) {
-        var out = ids.slice();
-        if (cid) out.splice(1, 0, cid);
-        return { g: g, ids: out, comp: cid, same: true };
-      }
-    }).catch(function () { return { g: g, ids: [] }; });
+    }).catch(function (e) { log('groupCands', e); return { g: g, ids: [] }; });
   }
 
   /* ---------- العميل قال «لا، شكرًا» ---------- */
@@ -400,6 +507,13 @@
     }
     return cands.length ? more() : Promise.resolve([]);
   }
+  // v0.13 · ماركة واحدة مرة واحدة بس (لو فيه بدائل)، من غير ما يتغيّر الترتيب
+  function diverse(l) {
+    var seen = {}, a = [], b = [];
+    l.forEach(function (p) { if (p.brand && seen[p.brand]) b.push(p); else { if (p.brand) seen[p.brand] = 1; a.push(p); } });
+    return a.concat(b);
+  }
+  function uniq(l) { var seen = {}, n = 0; l.forEach(function (p) { if (!p.brand) n++; else if (!seen[p.brand]) { seen[p.brand] = 1; n++; } }); return n; }
   // ctx: 'product' (صفحة منتج، base = المنتج) · 'cart' (كارت عز بعد الإضافة) · 'strip' (السلة الجانبية)
   function suggest(c, ctx, pid) {
     if (stopped()) return Promise.resolve(null);
@@ -447,7 +561,8 @@
     // v0.8: منتجات «تكمّل للشحن» (fillers) بتتحط بس لو مفيش ولا اقتراح مرتبط بالمنتج، عشان ما يطلعش فشار مع بطاطس
     if (fill && !cands.length) FILL.forEach(push);
     // لو فيه فرق للشحن المجاني، بنكمّل لحد ما نلاقي منتج يوصّل له كمان
-    var enough = function (l) { return l.length >= SHOW && (!fill || l.some(function (p) { return p.price >= left; })); };
+    // v0.13: كفاية لما يبقى عندنا SHOW منتجات بماركات مختلفة
+    var enough = function (l) { return uniq(l) >= SHOW && (!fill || l.some(function (p) { return p.price >= left; })); };
     var okRec = function (p) {
       if (!fits(p)) return false;
       if (pairIds.indexOf(p.id) < 0 || !allowedK) return true;
@@ -455,7 +570,7 @@
     };
     return fetchValid(cands, okRec, enough).then(function (l) {
       var paired = l.filter(function (p) { return cands.indexOf(p.id) < pairCount; });
-      var items = paired.slice(0, SHOW);
+      var items = diverse(paired).slice(0, SHOW);
       if (fill) {
         // لو مفيش ولا اقتراح يوصّل للشحن المجاني، والعندنا منتج يوصّل، نحطه آخر واحد
         var closer = l.filter(function (p) { return p.price >= left; })[0];
