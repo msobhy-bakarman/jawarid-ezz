@@ -1,4 +1,4 @@
-/*! عز البيّاع — إضافة النصايح لعز · v0.13
+/*! عز البيّاع — إضافة النصايح لعز · v0.13.1
     ملف منفصل: ما بيغيّرش ezz.js ولا إعداداته. بيقرا window.EZZ_CONFIG وwindow.EZZ_SALES.
     بيشتغل بس لو:
       - EZZ_SALES.enabled = true
@@ -989,6 +989,15 @@
     var txt = (sc.innerText || '').replace(/\s+/g, ' ');
     return q + '|' + txt.slice(-160);
   }
+  // v0.13.1: صف اقتراحات واحد بس. عز ممكن يعيد رسم الشريط وإحنا مستنيين زد، فبنجيب الشريط الموجود دلوقتي،
+  // ونشيل أي اقتراحات قديمة فيه، وبعدين نحط الجديدة مكانها
+  function putStrip(html) {
+    var st = document.querySelector('.block-side-cart.show .ezz-cartstrip'), inner = st && st.lastElementChild;
+    if (!inner) return false;
+    [].forEach.call(st.querySelectorAll('.ezzs'), function (x) { x.parentNode.removeChild(x); });
+    if (html) inner.insertAdjacentHTML('beforeend', html);
+    return true;
+  }
   function scanStrip() {
     var sc = document.querySelector('.block-side-cart.show');
     var st = sc && sc.querySelector('.ezz-cartstrip');
@@ -1004,21 +1013,18 @@
     stripSig = sig;
     stale = stale || st.querySelector('.ezzs[data-stale]');
     if (stripBusy || (st.querySelector('.ezzs') && !stale)) return;
-    var inner = st.lastElementChild; if (!inner) return;
+    if (!st.lastElementChild) return;
     // عز بيعيد رسم شريطه مرة أو مرتين بعد الإضافة: لو مسح الاقتراحات بنرجّعها على طول من غير ما نسأل زد تاني
-    if (stripLast && Date.now() - stripLast.at < 30000) { inner.insertAdjacentHTML('beforeend', stripLast.html); return; }
+    if (stripLast && Date.now() - stripLast.at < 30000) { putStrip(stripLast.html); return; }
     var fresh = stripPre && Date.now() - stripPre.at < 20000;
     if (Date.now() - stripSeen < (fresh ? 250 : 700)) return;
     stripBusy = true;
     var pre = fresh ? stripPre.p : null; stripPre = null;
     Promise.resolve().then(function () {
       return (pre || readCart().then(function (c) { return suggest(c, 'strip'); })).then(function (r) {
-        var old = inner.querySelector('.ezzs[data-stale]');
-        if (r && (old || !inner.querySelector('.ezzs'))) {
-          var h = recHtml(r); stripLast = { at: Date.now(), html: h };
-          if (old) { old.insertAdjacentHTML('afterend', h); old.parentNode.removeChild(old); } else inner.insertAdjacentHTML('beforeend', h);
-          shown(r, 'strip');
-        } else if (!r && old) old.parentNode.removeChild(old);
+        if (!r) { putStrip(''); return; }
+        var h = recHtml(r); stripLast = { at: Date.now(), html: h };
+        if (putStrip(h)) shown(r, 'strip');
       });
     }).catch(function (e) { log('السلة الجانبية', e); }).then(function () { stripBusy = false; var s2 = document.querySelector('.block-side-cart.show'); if (s2) stripSig = sideSig(s2); });
   }
